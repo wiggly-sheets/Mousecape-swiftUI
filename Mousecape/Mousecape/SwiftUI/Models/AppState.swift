@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import Foundation
+import ServiceManagement
 import UniformTypeIdentifiers
 
 @MainActor
@@ -77,6 +78,7 @@ final class AppState: ObservableObject {
         lightCursorStem = UserPreferences.lightCursor ?? ""
         darkCursorStem = UserPreferences.darkCursor ?? ""
         launchHelperWithApp = UserPreferences.launchHelperWithApp
+        syncHelperRegistration(showErrors: false)
     }
 
     func setScale(_ value: Double) {
@@ -111,6 +113,24 @@ final class AppState: ObservableObject {
     func setLaunchHelper(_ value: Bool) {
         launchHelperWithApp = value
         UserPreferences.launchHelperWithApp = value
+        syncHelperRegistration(showErrors: true)
+    }
+
+    private func syncHelperRegistration(showErrors: Bool) {
+        let service = SMAppService.loginItem(identifier: "com.sdmj76.MousecapeHelper")
+        do {
+            if launchHelperWithApp {
+                if service.status != .enabled {
+                    try service.register()
+                }
+            } else {
+                try service.unregister()
+            }
+        } catch {
+            if showErrors {
+                alertMessage = "Could not update menu-bar helper login item: \(error.localizedDescription)"
+            }
+        }
     }
 
     // MARK: - Apply / reset
