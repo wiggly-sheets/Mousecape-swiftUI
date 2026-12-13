@@ -19,26 +19,49 @@
 // When per-appearance cursors are enabled, the identifier configured for the
 // current system appearance (light/dark) wins; otherwise (or when that slot
 // is empty) the regular applied cursor is used.
+static NSString *MCStringPref(NSString *key) {
+    id value = MCDefault(key);
+    return [value isKindOfClass:[NSString class]] ? value : nil;
+}
+
+static BOOL MCIsUsableIdentifier(NSString *ident) {
+    return ident.length > 0 && ![ident containsString:@"/"] && ![ident containsString:@".."];
+}
+
+static BOOL MCCapeFileExists(NSString *ident) {
+    NSString *home = NSHomeDirectoryForUser(NSUserName());
+    if (!home) return NO;
+    NSString *capesDir = [home stringByAppendingPathComponent:@"Library/Application Support/Mousecape/capes"];
+    NSString *path = [[capesDir stringByAppendingPathComponent:ident] stringByAppendingPathExtension:@"cape"];
+    return [[NSFileManager defaultManager] fileExistsAtPath:path];
+}
+
 static NSString *MCPreferredAppliedIdentifier(void) {
-    NSString *ident = MCDefault(MCPreferencesAppliedCursorKey);
+    NSString *ident = MCStringPref(MCPreferencesAppliedCursorKey);
+    if (!MCIsUsableIdentifier(ident)) ident = nil;
     if (MCFlag(MCPreferencesAppearanceCursorsEnabledKey)) {
         NSString *style = (__bridge_transfer NSString *)CFPreferencesCopyValue(
             CFSTR("AppleInterfaceStyle"), kCFPreferencesAnyApplication,
             kCFPreferencesCurrentUser, kCFPreferencesAnyHost);
-        NSString *appearanceIdent = [style isEqualToString:@"Dark"]
-            ? MCDefault(MCPreferencesDarkCursorKey)
-            : MCDefault(MCPreferencesLightCursorKey);
-        if (appearanceIdent.length > 0) {
-            ident = appearanceIdent;
+        NSString *slot = MCStringPref([style isEqualToString:@"Dark"] ? MCPreferencesDarkCursorKey : MCPreferencesLightCursorKey);
+        if (MCIsUsableIdentifier(slot) && MCCapeFileExists(slot)) {
+            ident = slot;
+        } else {
+            NSString *base = MCStringPref(MCPreferencesBaseCursorKey);
+            if (MCIsUsableIdentifier(base) && MCCapeFileExists(base)) ident = base;
         }
     }
     return ident;
 }
 
 static void reapplyCurrentUserCape(void) {
+    static NSString *lastReappliedPath = nil;
     NSString *capePath = appliedCapePathForUser(NSUserName());
     MMLog("Appearance/preferences changed; cape path: %s", capePath ? capePath.UTF8String : "(none)");
-    if (capePath) {
+    if (capePath && ![capePath isEqualToString:lastReappliedPath]) {
+        // Guard against our own apply writing MCAppliedCursor and re-posting
+        // the Darwin notification back into this observer.
+        lastReappliedPath = [capePath copy];
         BOOL success = applyCapeAtPathReapply(capePath);
         MMLog("Reapply result: %s", success ? "SUCCESS" : "FAILED");
     }
@@ -51,6 +74,9 @@ static void MCPrefsChangedCallback(CFNotificationCenterRef center, void *observe
 }
 
 static void observeAppearanceAndPreferences(void) {
+    static BOOL installed = NO;
+    if (installed) return;
+    installed = YES;
     // Reapply when the user switches between light and dark appearance.
     [[NSDistributedNotificationCenter defaultCenter] addObserverForName:@"AppleInterfaceThemeChangedNotification"
                                                              object:nil
@@ -262,6 +288,9 @@ void listener(void) {
 }
 
 void startSessionMonitor(void) {
+    static BOOL monitorStarted = NO;
+    if (monitorStarted) return;
+    monitorStarted = YES;
     MMLog("========================================");
     MMLog("=== SESSION MONITOR STARTED (in-app) ===");
     MMLog("========================================");

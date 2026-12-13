@@ -20,10 +20,13 @@ float cursorScale(void) {
 }
 
 float defaultCursorScale(void) {
-    float scale = [MCDefault(MCPreferencesCursorScaleKey) floatValue];
-    // Valid range is (0, 16]; values below 1.0 shrink the cursor.
-    if (scale <= 0 || scale > 16)
+    id rawValue = MCDefault(MCPreferencesCursorScaleKey);
+    float scale = [rawValue isKindOfClass:[NSNumber class]] ? [rawValue floatValue] : 1;
+    // Valid range is [0.25, 16]; values below 1.0 shrink the cursor.
+    if (!isfinite(scale) || scale <= 0 || scale > 16)
         scale = 1;
+    else if (scale < 0.25f)
+        scale = 0.25f;
     return scale;
 }
 

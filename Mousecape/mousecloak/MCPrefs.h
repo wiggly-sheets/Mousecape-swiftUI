@@ -21,6 +21,7 @@ extern NSString *MCPreferencesHandednessKey;
 extern NSString *MCPreferencesLightCursorKey;
 extern NSString *MCPreferencesDarkCursorKey;
 extern NSString *MCPreferencesAppearanceCursorsEnabledKey;
+extern NSString *MCPreferencesBaseCursorKey;
 extern id _Nullable MCDefaultFor(NSString *key, NSString *user, NSString *host);
 extern id _Nullable MCDefault(NSString *key);
 #define MCFlag(key) [MCDefault(key) boolValue]
