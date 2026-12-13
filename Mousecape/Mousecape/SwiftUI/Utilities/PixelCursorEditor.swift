@@ -32,16 +32,24 @@ enum PixelImageIO {
         Array(repeating: Array<Pixel?>(repeating: nil, count: grid), count: grid)
     }
 
+    static func emptyGrid(rows: Int, cols: Int) -> [[Pixel?]] {
+        Array(repeating: Array<Pixel?>(repeating: nil, count: cols), count: rows)
+    }
+
     static func pixels(from image: NSImage, grid: Int) -> [[Pixel?]] {
-        var result = emptyGrid(grid)
-        guard grid > 0,
+        pixels(from: image, width: grid, height: grid)
+    }
+
+    static func pixels(from image: NSImage, width: Int, height: Int) -> [[Pixel?]] {
+        var result = emptyGrid(rows: height, cols: width)
+        guard width > 0, height > 0,
               let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
               let context = CGContext(
                   data: nil,
-                  width: grid,
-                  height: grid,
+                  width: width,
+                  height: height,
                   bitsPerComponent: 8,
-                  bytesPerRow: grid * 4,
+                  bytesPerRow: width * 4,
                   space: CGColorSpaceCreateDeviceRGB(),
                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
               ),
@@ -49,12 +57,12 @@ enum PixelImageIO {
         else { return result }
 
         context.interpolationQuality = .medium
-        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: grid, height: grid))
-        let bytes = dataPointer.bindMemory(to: UInt8.self, capacity: grid * grid * 4)
-        for row in 0..<grid {
-            let sourceRow = grid - 1 - row
-            for column in 0..<grid {
-                let offset = (sourceRow * grid + column) * 4
+        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let bytes = dataPointer.bindMemory(to: UInt8.self, capacity: width * height * 4)
+        for row in 0..<height {
+            let sourceRow = height - 1 - row
+            for column in 0..<width {
+                let offset = (sourceRow * width + column) * 4
                 let alpha = Int(bytes[offset + 3])
                 guard alpha >= 10 else { continue }
                 func unpremultiplied(_ value: UInt8) -> UInt8 {
@@ -72,27 +80,28 @@ enum PixelImageIO {
     }
 
     static func pngData(from pixels: [[Pixel?]], scale: Int) -> Data? {
-        let grid = pixels.count
-        guard grid > 0, scale > 0,
+        let rows = pixels.count
+        let cols = pixels.first?.count ?? 0
+        guard rows > 0, cols > 0, scale > 0,
               let context = CGContext(
                   data: nil,
-                  width: grid * scale,
-                  height: grid * scale,
+                  width: cols * scale,
+                  height: rows * scale,
                   bitsPerComponent: 8,
-                  bytesPerRow: grid * scale * 4,
+                  bytesPerRow: cols * scale * 4,
                   space: CGColorSpaceCreateDeviceRGB(),
                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
               )
         else { return nil }
 
-        context.clear(CGRect(x: 0, y: 0, width: grid * scale, height: grid * scale))
-        for row in 0..<grid {
-            for column in 0..<grid {
+        context.clear(CGRect(x: 0, y: 0, width: cols * scale, height: rows * scale))
+        for row in 0..<rows {
+            for column in 0..<cols {
                 guard let pixel = pixels[row][column], pixel.alpha > 0 else { continue }
                 context.setFillColor(pixel.color.cgColor)
                 context.fill(CGRect(
                     x: column * scale,
-                    y: (grid - 1 - row) * scale,
+                    y: (rows - 1 - row) * scale,
                     width: scale,
                     height: scale
                 ))
@@ -164,7 +173,6 @@ enum PixelTool: String, CaseIterable {
 }
 
 struct PixelCanvasEditor: View {
-    let grid: Int
     @Binding var pixels: [[Pixel?]]
     @Binding var hotSpotX: Double
     @Binding var hotSpotY: Double
@@ -174,6 +182,11 @@ struct PixelCanvasEditor: View {
     @State private var customColor = Color.black
     @State private var undoStack: [[[Pixel?]]] = []
     @State private var painting = false
+    @State private var toolConsumed = false
+
+    private var rows: Int { pixels.count }
+    private var cols: Int { pixels.first?.count ?? 0 }
+    private var shapeKey: String { "\(rows)x\(cols)" }
 
     private let swatches: [NSColor] = [
         .black, .white, .red, .orange, .yellow, .green, .cyan, .blue, .purple, .magenta,
@@ -186,6 +199,7 @@ struct PixelCanvasEditor: View {
                 ForEach(PixelTool.allCases, id: \.self) { candidate in
                     Button {
                         tool = candidate
+                        toolConsumed = false
                     } label: {
                         Label(candidate.label, systemImage: candidate.systemImage)
                     }
@@ -203,15 +217,19 @@ struct PixelCanvasEditor: View {
                 .help("Undo")
                 Button("Clear") {
                     pushUndo()
-                    pixels = PixelImageIO.emptyGrid(grid)
+                    pixels = PixelImageIO.emptyGrid(rows: rows, cols: cols)
                 }
                 .help("Clear all pixels")
             }
 
             canvas
+                .onChange(of: shapeKey) { _, _ in
+                    undoStack = []
+                    toolConsumed = false
+                }
 
             HStack(spacing: 8) {
-                ForEach(Array(swatches.enumerated()), id: \.offset) { _, color in
+                ForEach(Array(swatches.enumerated()), id: \.offset) { index, color in
                     Button {
                         select(color)
                     } label: {
@@ -226,6 +244,8 @@ struct PixelCanvasEditor: View {
                             }
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(swatchLabel(color))
+                    .help("Swatch \(index + 1)")
                 }
                 ColorPicker("Custom Color", selection: $customColor)
                     .labelsHidden()
@@ -243,21 +263,25 @@ struct PixelCanvasEditor: View {
     @ViewBuilder
     private var canvas: some View {
         GeometryReader { geometry in
-            let cell = floor(min(geometry.size.width, geometry.size.height) / CGFloat(grid))
-            let canvasSize = cell * CGFloat(grid)
-            let originX = (geometry.size.width - canvasSize) / 2
-            let originY = (geometry.size.height - canvasSize) / 2
-            let hotX = originX + canvasSize * CGFloat(min(max(hotSpotX / Double(grid), 0), 1))
-            let hotY = originY + canvasSize * CGFloat(min(max(hotSpotY / Double(grid), 0), 1))
+            let cell = floor(min(
+                geometry.size.width / CGFloat(max(cols, 1)),
+                geometry.size.height / CGFloat(max(rows, 1))
+            ))
+            let canvasWidth = cell * CGFloat(cols)
+            let canvasHeight = cell * CGFloat(rows)
+            let originX = (geometry.size.width - canvasWidth) / 2
+            let originY = (geometry.size.height - canvasHeight) / 2
+            let hotX = originX + canvasWidth * CGFloat(min(max(hotSpotX / Double(max(cols, 1)), 0), 1))
+            let hotY = originY + canvasHeight * CGFloat(min(max(hotSpotY / Double(max(rows, 1)), 0), 1))
 
             ZStack {
                 Rectangle()
                     .fill(Color.secondary.opacity(0.15))
-                    .frame(width: canvasSize, height: canvasSize)
-                    .position(x: originX + canvasSize / 2, y: originY + canvasSize / 2)
+                    .frame(width: canvasWidth, height: canvasHeight)
+                    .position(x: originX + canvasWidth / 2, y: originY + canvasHeight / 2)
 
-                ForEach(0..<grid, id: \.self) { row in
-                    ForEach(0..<grid, id: \.self) { column in
+                ForEach(0..<rows, id: \.self) { row in
+                    ForEach(0..<cols, id: \.self) { column in
                         if row < pixels.count, column < pixels[row].count, let pixel = pixels[row][column] {
                             Rectangle()
                                 .fill(Color(nsColor: pixel.color))
@@ -289,7 +313,7 @@ struct PixelCanvasEditor: View {
                     .onChanged { gesture in
                         handlePointer(at: gesture.location, originX: originX, originY: originY, cell: cell)
                     }
-                    .onEnded { _ in painting = false }
+                    .onEnded { _ in painting = false; toolConsumed = false }
             )
         }
         .frame(height: 300)
@@ -297,12 +321,15 @@ struct PixelCanvasEditor: View {
 
     private func gridLines(originX: CGFloat, originY: CGFloat, cell: CGFloat) -> Path {
         Path { path in
-            for index in 0...grid {
+            for index in 0...cols {
                 let offset = CGFloat(index) * cell
                 path.move(to: CGPoint(x: originX + offset, y: originY))
-                path.addLine(to: CGPoint(x: originX + offset, y: originY + CGFloat(grid) * cell))
+                path.addLine(to: CGPoint(x: originX + offset, y: originY + CGFloat(rows) * cell))
+            }
+            for index in 0...rows {
+                let offset = CGFloat(index) * cell
                 path.move(to: CGPoint(x: originX, y: originY + offset))
-                path.addLine(to: CGPoint(x: originX + CGFloat(grid) * cell, y: originY + offset))
+                path.addLine(to: CGPoint(x: originX + CGFloat(cols) * cell, y: originY + offset))
             }
         }
     }
@@ -310,10 +337,10 @@ struct PixelCanvasEditor: View {
     private func handlePointer(at location: CGPoint, originX: CGFloat, originY: CGFloat, cell: CGFloat) {
         guard cell > 0 else { return }
         if tool == .hotspot {
-            let fractionX = min(max((location.x - originX) / (cell * CGFloat(grid)), 0), 1)
-            let fractionY = min(max((location.y - originY) / (cell * CGFloat(grid)), 0), 1)
-            hotSpotX = fractionX * Double(grid)
-            hotSpotY = fractionY * Double(grid)
+            let fractionX = min(max((location.x - originX) / (cell * CGFloat(max(cols, 1))), 0), 1)
+            let fractionY = min(max((location.y - originY) / (cell * CGFloat(max(rows, 1))), 0), 1)
+            hotSpotX = fractionX * Double(max(cols, 1))
+            hotSpotY = fractionY * Double(max(rows, 1))
             return
         }
         let column = Int((location.x - originX) / cell)
@@ -329,9 +356,13 @@ struct PixelCanvasEditor: View {
         case .eraser:
             pixels[row][column] = nil
         case .fill:
+            guard !toolConsumed else { break }
+            toolConsumed = true
             floodFill(row: row, column: column)
             painting = false
         case .eyedropper:
+            guard !toolConsumed else { break }
+            toolConsumed = true
             if let pixel = pixels[row][column] {
                 select(pixel.color)
             } else {
@@ -342,6 +373,11 @@ struct PixelCanvasEditor: View {
         case .hotspot:
             break
         }
+    }
+
+    private func swatchLabel(_ color: NSColor) -> String {
+        let pixel = Pixel(color)
+        return String(format: "Color #%02X%02X%02X", pixel.red, pixel.green, pixel.blue)
     }
 
     private func select(_ color: NSColor) {
@@ -368,8 +404,8 @@ struct PixelCanvasEditor: View {
         guard target != replacement else { return }
         var stack = [(row, column)]
         var visited: [[Bool]] = Array(
-            repeating: Array(repeating: false, count: grid),
-            count: grid
+            repeating: Array(repeating: false, count: cols),
+            count: rows
         )
         while let (r, c) = stack.popLast() {
             guard pixels.indices.contains(r), pixels[r].indices.contains(c),
@@ -388,31 +424,35 @@ struct PixelCanvasEditor: View {
 struct PixelEditSheet: View {
     @Environment(\.dismiss) private var dismiss
 
-    let onSave: (Data, Int, Double, Double) -> Void
+    let onSave: (Data, Int, Int, Double, Double) -> Void
 
     @State private var pixels: [[Pixel?]]
     @State private var hotSpotX: Double
     @State private var hotSpotY: Double
-    let grid: Int
+    let gridWidth: Int
+    let gridHeight: Int
 
-    init(cursor: CapeCursor, onSave: @escaping (Data, Int, Double, Double) -> Void) {
-        let sourceGrid = cursor.pointsWide > 0 ? cursor.pointsWide : 32
-        let targetGrid = min(64, max(8, sourceGrid))
-        grid = targetGrid
+    init(cursor: CapeCursor, onSave: @escaping (Data, Int, Int, Double, Double) -> Void) {
+        let sourceWide = cursor.pointsWide > 0 ? cursor.pointsWide : 32
+        let sourceHigh = cursor.pointsHigh > 0 ? cursor.pointsHigh : 32
+        let targetWide = min(64, max(8, Int(sourceWide)))
+        let targetHigh = min(64, max(8, Int(sourceHigh)))
+        gridWidth = targetWide
+        gridHeight = targetHigh
         self.onSave = onSave
         _pixels = State(initialValue: cursor.previewImage.map {
-            PixelImageIO.pixels(from: $0, grid: targetGrid)
-        } ?? PixelImageIO.emptyGrid(targetGrid))
-        _hotSpotX = State(initialValue: cursor.hotSpotX * Double(targetGrid) / Double(max(sourceGrid, 1)))
-        _hotSpotY = State(initialValue: cursor.hotSpotY * Double(targetGrid) / Double(max(sourceGrid, 1)))
+            PixelImageIO.pixels(from: $0, width: targetWide, height: targetHigh)
+        } ?? PixelImageIO.emptyGrid(rows: targetHigh, cols: targetWide))
+        _hotSpotX = State(initialValue: cursor.hotSpotX * Double(targetWide) / Double(max(sourceWide, 1)))
+        _hotSpotY = State(initialValue: cursor.hotSpotY * Double(targetHigh) / Double(max(sourceHigh, 1)))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Edit Pixels")
                 .font(.title3.weight(.semibold))
-            PixelCanvasEditor(grid: grid, pixels: $pixels, hotSpotX: $hotSpotX, hotSpotY: $hotSpotY)
-            Text("Saved as a static \(grid)\u{00D7}\(grid) cursor at 2x resolution.")
+            PixelCanvasEditor(pixels: $pixels, hotSpotX: $hotSpotX, hotSpotY: $hotSpotY)
+            Text("Saved as a static \(gridWidth)\u{00D7}\(gridHeight) cursor at 2x resolution.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             HStack {
@@ -423,7 +463,7 @@ struct PixelEditSheet: View {
                 .keyboardShortcut(.cancelAction)
                 Button("Save") {
                     if let data = PixelImageIO.pngData(from: pixels, scale: 2) {
-                        onSave(data, grid, hotSpotX, hotSpotY)
+                        onSave(data, gridWidth, gridHeight, hotSpotX, hotSpotY)
                     }
                     dismiss()
                 }

@@ -70,14 +70,14 @@ struct EditView: View {
         }
         .sheet(isPresented: $showingPixelEditor) {
             if let cursor = selectedCursor {
-                PixelEditSheet(cursor: cursor.wrappedValue) { data, grid, hotX, hotY in
+                PixelEditSheet(cursor: cursor.wrappedValue) { data, width, height, hotX, hotY in
                     cursor.wrappedValue.representations = [data]
                     cursor.wrappedValue.frameCount = 1
                     cursor.wrappedValue.frameDuration = 0
-                    cursor.wrappedValue.pointsWide = grid
-                    cursor.wrappedValue.pointsHigh = grid
-                    cursor.wrappedValue.hotSpotX = hotX
-                    cursor.wrappedValue.hotSpotY = hotY
+                    cursor.wrappedValue.pointsWide = width
+                    cursor.wrappedValue.pointsHigh = height
+                    cursor.wrappedValue.hotSpotX = min(max(hotX, 0), Double(width))
+                    cursor.wrappedValue.hotSpotY = min(max(hotY, 0), Double(height))
                 }
             }
         }
@@ -99,6 +99,7 @@ struct EditView: View {
                     TextField("Identifier", text: $draft.identifier)
                         .font(.callout.monospaced())
                         .frame(width: 220)
+                        .disabled(true)
                 }
             }
             HStack {
@@ -121,8 +122,8 @@ struct EditView: View {
                 Button("Edit Pixels\u{2026}") {
                     showingPixelEditor = true
                 }
-                .disabled(value.representations.count != 1)
-                .help(value.representations.count == 1 ? "Draw this cursor pixel by pixel." : "Pixel editing needs a single-frame cursor.")
+                .disabled(value.representations.count != 1 || value.frameCount != 1)
+                .help(value.representations.count == 1 && value.frameCount == 1 ? "Draw this cursor pixel by pixel." : "Pixel editing needs a single-frame cursor.")
                 Text("Drag on the preview to set the hot spot.")
                     .font(.caption)
                     .foregroundStyle(.secondary)

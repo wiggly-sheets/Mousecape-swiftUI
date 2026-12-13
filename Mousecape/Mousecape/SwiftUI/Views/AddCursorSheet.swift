@@ -167,7 +167,7 @@ struct AddCursorSheet: View {
                 drawHotSpotY = 0
             }
 
-            PixelCanvasEditor(grid: gridSize, pixels: $drawPixels, hotSpotX: $drawHotSpotX, hotSpotY: $drawHotSpotY)
+            PixelCanvasEditor(pixels: $drawPixels, hotSpotX: $drawHotSpotX, hotSpotY: $drawHotSpotY)
         }
     }
 
@@ -191,6 +191,8 @@ struct AddCursorSheet: View {
             imageData = data
         }
         previewImage = image
+        imageHotSpotX = 0
+        imageHotSpotY = 0
         let size = image.size
         if size.width > 0 {
             pointsWide = min(512, max(1, Int(size.width.rounded())))
@@ -212,8 +214,8 @@ struct AddCursorSheet: View {
                 displayName: displayName,
                 frameCount: 1,
                 frameDuration: 0,
-                hotSpotX: imageHotSpotX,
-                hotSpotY: imageHotSpotY,
+                hotSpotX: min(max(imageHotSpotX, 0), Double(pointsWide)),
+                hotSpotY: min(max(imageHotSpotY, 0), Double(pointsHigh)),
                 pointsWide: pointsWide,
                 pointsHigh: pointsHigh,
                 representations: [imageData]
@@ -225,8 +227,8 @@ struct AddCursorSheet: View {
                 displayName: displayName,
                 frameCount: 1,
                 frameDuration: 0,
-                hotSpotX: drawHotSpotX,
-                hotSpotY: drawHotSpotY,
+                hotSpotX: min(max(drawHotSpotX, 0), Double(gridSize)),
+                hotSpotY: min(max(drawHotSpotY, 0), Double(gridSize)),
                 pointsWide: gridSize,
                 pointsHigh: gridSize,
                 representations: [data]
