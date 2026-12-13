@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.2.1] - 2026-12-13
+
+- Batch folder import: import every cursor in a folder, skip unimportable files with reasons, and dedupe identical cursors by content (edited variants kept distinct).
+- Light/Dark cursors are now assigned with slot cards in the main window (live previews, Use Selected / Clear), replacing the long dropdown pickers; applying a cape also saves it to the slot for the current appearance.
+- Cursor scale can now go down to 0.1x.
+- Fixed sidebar Import/Reload toolbar buttons overflowing into the >> menu.
+- Windows .ani import preserves per-frame pacing by resampling frames onto a shared tick (capped at the 24-frame cape limit).
+- Bundled themes gain a provenance/license record in THIRD_PARTY_THEMES.md (redistribution rights unverified, as noted there).
+
 ## [1.2.0] - 2026-12-13
 
 First wiggly-sheets fork release. The main app is now rebuilt natively in this repository (the private Mousecape-Core submodule is gone), so the app builds from a plain clone.
