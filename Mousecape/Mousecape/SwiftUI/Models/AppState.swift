@@ -184,7 +184,7 @@ final class AppState: ObservableObject {
         panel.canChooseFiles = true
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
-        panel.allowedContentTypes = ["cape", "cur", "ani", "inf", "cursor"]
+        panel.allowedContentTypes = ["cape", "cur", "ani", "inf", "cursor", "svg", "png", "jpg", "jpeg", "gif", "tiff", "heic", "webp", "bmp"]
             .map { UTType(filenameExtension: $0) ?? .data }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         handleOpen(url)
@@ -200,7 +200,15 @@ final class AppState: ObservableObject {
         } else {
             stem = (url.lastPathComponent as NSString).deletingPathExtension
         }
-        let destinationStem = ext == "cape" ? libraryStem(for: url, fallback: stem) : stem
+        let imageExtensions = ["svg", "png", "jpg", "jpeg", "gif", "tiff", "tif", "heic", "webp", "bmp"]
+        let destinationStem: String
+        if ext == "cape" {
+            destinationStem = libraryStem(for: url, fallback: stem)
+        } else if imageExtensions.contains(ext) {
+            destinationStem = "local.mousecape." + sanitizedIdentifierStem(stem)
+        } else {
+            destinationStem = stem
+        }
         let destination = uniqueDestination(stem: destinationStem)
 
         do {
@@ -213,6 +221,8 @@ final class AppState: ObservableObject {
                 _ = try convertWindowsCape(at: url.path, infPath: nil, to: destination.path)
             case "inf":
                 _ = try convertWindowsCape(at: url.path, infPath: url.path, to: destination.path)
+            case "svg", "png", "jpg", "jpeg", "gif", "tiff", "tif", "heic", "webp", "bmp":
+                try createCape(fromImageAt: url, identifier: destinationStem, to: destination)
             default:
                 guard isDirectory else {
                     alertMessage = "Unsupported file: \(url.lastPathComponent)"
@@ -226,6 +236,63 @@ final class AppState: ObservableObject {
         }
         reload()
         selectedCapeID = capes.first(where: { $0.fileURL == destination })?.id
+    }
+
+    private func sanitizedIdentifierStem(_ stem: String) -> String {
+        let mapped = stem.lowercased().map { character in
+            character.isLetter || character.isNumber || character == "-" || character == "." ? character : "-"
+        }
+        let trimmed = String(mapped).trimmingCharacters(in: CharacterSet(charactersIn: "-."))
+        return trimmed.isEmpty ? "custom-cursor" : trimmed
+    }
+
+    private func createCape(fromImageAt url: URL, identifier: String, to destination: URL) throws {
+        let data = try Data(contentsOf: url)
+        let image: NSImage
+        if url.pathExtension.lowercased() == "svg" {
+            guard let rendered = PixelImageIO.renderedImage(fromSVGData: data, maxDimension: 256) else {
+                throw NSError(domain: "Mousecape", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not read SVG image."])
+            }
+            image = rendered
+        } else if let loaded = NSImage(data: data) {
+            image = loaded
+        } else {
+            throw NSError(domain: "Mousecape", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not read image."])
+        }
+        guard let pngData = PixelImageIO.pngData(from: image) else {
+            throw NSError(domain: "Mousecape", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not encode image as PNG."])
+        }
+
+        var points = image.size
+        if points.width > 128 {
+            let scaleFactor = 128 / points.width
+            points = NSSize(width: 128, height: points.height * scaleFactor)
+        }
+        if points.width <= 0 || points.height <= 0 {
+            points = NSSize(width: 32, height: 32)
+        }
+
+        let name = (url.lastPathComponent as NSString).deletingPathExtension
+        let cape = Cape(
+            name: name,
+            identifier: identifier,
+            author: "",
+            capeVersion: 1,
+            hiDPI: false,
+            cursors: [CapeCursor(
+                identifier: "com.apple.coregraphics.Arrow",
+                displayName: "Arrow",
+                frameCount: 1,
+                frameDuration: 0,
+                hotSpotX: 0,
+                hotSpotY: 0,
+                pointsWide: max(1, Int(points.width.rounded())),
+                pointsHigh: max(1, Int(points.height.rounded())),
+                representations: [pngData]
+            )],
+            fileURL: destination
+        )
+        try CursorLibrary.save(cape, to: destination)
     }
 
     func revealLibraryInFinder() {

@@ -21,8 +21,8 @@ float cursorScale(void) {
 
 float defaultCursorScale(void) {
     float scale = [MCDefault(MCPreferencesCursorScaleKey) floatValue];
-    // Ensure scale is at least 1.0 (system only supports magnification, not shrinking)
-    if (scale < 1.0 || scale > 16)
+    // Valid range is (0, 16]; values below 1.0 shrink the cursor.
+    if (scale <= 0 || scale > 16)
         scale = 1;
     return scale;
 }

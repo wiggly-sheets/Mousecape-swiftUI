@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct MainView: View {
     @EnvironmentObject private var state: AppState
@@ -52,6 +53,9 @@ struct MainView: View {
         .onOpenURL { url in
             state.handleOpen(url)
         }
+        .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+            handleDrop(providers)
+        }
         .alert(
             "Mousecape",
             isPresented: Binding(
@@ -63,5 +67,43 @@ struct MainView: View {
         } message: {
             Text(state.alertMessage ?? "")
         }
+    }
+
+    private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
+        let group = DispatchGroup()
+        let collector = DroppedURLCollector()
+        for provider in providers {
+            group.enter()
+            _ = provider.loadObject(ofClass: URL.self) { object, _ in
+                if let url = object {
+                    collector.append(url)
+                }
+                group.leave()
+            }
+        }
+        group.notify(queue: .main) {
+            for url in collector.urls {
+                state.handleOpen(url)
+            }
+        }
+        return true
+    }
+}
+
+/// Thread-safe collector for dropped file URLs (provider callbacks run off-main).
+private final class DroppedURLCollector: @unchecked Sendable {
+    private var storage: [URL] = []
+    private let lock = NSLock()
+
+    func append(_ url: URL) {
+        lock.lock()
+        storage.append(url)
+        lock.unlock()
+    }
+
+    var urls: [URL] {
+        lock.lock()
+        defer { lock.unlock() }
+        return storage
     }
 }

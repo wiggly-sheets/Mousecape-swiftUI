@@ -6,6 +6,8 @@ struct EditView: View {
 
     @State private var draft: Cape
     @State private var selectedIndex: Int
+    @State private var showingAddCursor = false
+    @State private var showingPixelEditor = false
 
     init(cape: Cape) {
         _draft = State(initialValue: cape)
@@ -60,6 +62,25 @@ struct EditView: View {
             footerBar
         }
         .frame(width: 820, height: 540)
+        .sheet(isPresented: $showingAddCursor) {
+            AddCursorSheet(existingIdentifiers: Set(draft.cursors.map(\.identifier))) { cursor in
+                draft.cursors.append(cursor)
+                selectedIndex = draft.cursors.count - 1
+            }
+        }
+        .sheet(isPresented: $showingPixelEditor) {
+            if let cursor = selectedCursor {
+                PixelEditSheet(cursor: cursor.wrappedValue) { data, grid, hotX, hotY in
+                    cursor.wrappedValue.representations = [data]
+                    cursor.wrappedValue.frameCount = 1
+                    cursor.wrappedValue.frameDuration = 0
+                    cursor.wrappedValue.pointsWide = grid
+                    cursor.wrappedValue.pointsHigh = grid
+                    cursor.wrappedValue.hotSpotX = hotX
+                    cursor.wrappedValue.hotSpotY = hotY
+                }
+            }
+        }
     }
 
     @ViewBuilder
@@ -96,6 +117,17 @@ struct EditView: View {
         let value = cursor.wrappedValue
         VStack(alignment: .leading, spacing: 14) {
             previewBox(for: cursor)
+            HStack {
+                Button("Edit Pixels\u{2026}") {
+                    showingPixelEditor = true
+                }
+                .disabled(value.representations.count != 1)
+                .help(value.representations.count == 1 ? "Draw this cursor pixel by pixel." : "Pixel editing needs a single-frame cursor.")
+                Text("Drag on the preview to set the hot spot.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+            }
             sliderRow(label: "Hot Spot X", value: cursor.hotSpotX, in: 0...Double(max(value.pointsWide, 1)), step: 0.5, format: "%.1f")
             sliderRow(label: "Hot Spot Y", value: cursor.hotSpotY, in: 0...Double(max(value.pointsHigh, 1)), step: 0.5, format: "%.1f")
             HStack(spacing: 24) {
@@ -125,23 +157,65 @@ struct EditView: View {
             RoundedRectangle(cornerRadius: 10)
                 .fill(Color.secondary.opacity(0.12))
             GeometryReader { geometry in
-                if let image = value.previewImage {
-                    Image(nsImage: image)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: geometry.size.width, height: geometry.size.height)
+                let imageSize = value.previewImage?.size
+                    ?? CGSize(width: max(value.pointsWide, 1), height: max(value.pointsHigh, 1))
+                let fitted = fittedRect(imageSize: imageSize, in: geometry.size)
+                let fractionX = CGFloat(min(max(value.hotSpotX / Double(max(value.pointsWide, 1)), 0), 1))
+                let fractionY = CGFloat(min(max(value.hotSpotY / Double(max(value.pointsHigh, 1)), 0), 1))
+                let hotX = fitted.minX + fitted.width * fractionX
+                let hotY = fitted.minY + fitted.height * fractionY
+
+                ZStack {
+                    if value.previewImage != nil {
+                        AnimatingCursorView(cursor: value)
+                            .frame(width: fitted.width, height: fitted.height)
+                            .position(x: fitted.midX, y: fitted.midY)
+                    }
+                    Rectangle()
+                        .fill(Color.red.opacity(0.4))
+                        .frame(width: fitted.width, height: 1)
+                        .position(x: fitted.midX, y: hotY)
+                    Rectangle()
+                        .fill(Color.red.opacity(0.4))
+                        .frame(width: 1, height: fitted.height)
+                        .position(x: hotX, y: fitted.midY)
+                    Circle()
+                        .stroke(Color.red, lineWidth: 1.5)
+                        .frame(width: 14, height: 14)
+                        .position(x: hotX, y: hotY)
                 }
-                Circle()
-                    .stroke(Color.red, lineWidth: 1.5)
-                    .frame(width: 14, height: 14)
-                    .position(
-                        x: geometry.size.width * CGFloat(min(max(value.hotSpotX / Double(max(value.pointsWide, 1)), 0), 1)),
-                        y: geometry.size.height * CGFloat(min(max(value.hotSpotY / Double(max(value.pointsHigh, 1)), 0), 1))
-                    )
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { gesture in
+                            setHotSpot(at: gesture.location, in: fitted, cursor: cursor)
+                        }
+                )
+                .help("Drag to set the hot spot")
             }
             .padding(10)
         }
         .frame(height: 170)
+    }
+
+    private func fittedRect(imageSize: CGSize, in size: CGSize) -> CGRect {
+        guard imageSize.width > 0, imageSize.height > 0 else {
+            return CGRect(origin: .zero, size: size)
+        }
+        let scale = min(size.width / imageSize.width, size.height / imageSize.height)
+        let width = imageSize.width * scale
+        let height = imageSize.height * scale
+        return CGRect(x: (size.width - width) / 2, y: (size.height - height) / 2, width: width, height: height)
+    }
+
+    private func setHotSpot(at point: CGPoint, in rect: CGRect, cursor: Binding<CapeCursor>) {
+        guard rect.width > 0, rect.height > 0 else { return }
+        let fractionX = min(max(Double((point.x - rect.minX) / rect.width), 0), 1)
+        let fractionY = min(max(Double((point.y - rect.minY) / rect.height), 0), 1)
+        var updated = cursor.wrappedValue
+        updated.hotSpotX = fractionX * Double(max(updated.pointsWide, 1))
+        updated.hotSpotY = fractionY * Double(max(updated.pointsHigh, 1))
+        cursor.wrappedValue = updated
     }
 
     @ViewBuilder
@@ -159,6 +233,9 @@ struct EditView: View {
     @ViewBuilder
     private var footerBar: some View {
         HStack {
+            Button("Add Cursor\u{2026}") {
+                showingAddCursor = true
+            }
             Spacer()
             Button("Cancel") {
                 dismiss()

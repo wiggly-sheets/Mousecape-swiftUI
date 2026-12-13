@@ -6,6 +6,28 @@ struct HomeView: View {
 
     @State private var showingEditor = false
     @State private var showingDeleteConfirm = false
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var previewMode = "system"
+
+    private var previewIsDark: Bool {
+        previewMode == "dark" || (previewMode == "system" && colorScheme == .dark)
+    }
+
+    private var previewScheme: ColorScheme? {
+        if previewMode == "light" { return .light }
+        if previewMode == "dark" { return .dark }
+        return nil
+    }
+
+    private var previewCape: Cape {
+        if state.appearanceEnabled {
+            let stem = previewIsDark ? state.darkCursorStem : state.lightCursorStem
+            if !stem.isEmpty, let match = state.capes.first(where: { $0.fileStem == stem }) {
+                return match
+            }
+        }
+        return cape
+    }
 
     private var isApplied: Bool {
         cape.identifier == state.appliedIdentifier
@@ -38,10 +60,12 @@ struct HomeView: View {
                     }
                 }
 
+                appearanceSection
+
                 Divider()
 
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 12)], spacing: 12) {
-                    ForEach(cape.cursors) { cursor in
+                    ForEach(previewCape.cursors) { cursor in
                         VStack(spacing: 4) {
                             if let image = cursor.previewImage {
                                 Image(nsImage: image)
@@ -67,6 +91,7 @@ struct HomeView: View {
             }
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .preferredColorScheme(previewScheme)
         }
         .sheet(isPresented: $showingEditor) {
             EditView(cape: cape)
@@ -85,6 +110,51 @@ struct HomeView: View {
         }
     }
 
+    @ViewBuilder
+    private var appearanceSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                Picker("Preview", selection: $previewMode) {
+                    Text("System").tag("system")
+                    Text("Light").tag("light")
+                    Text("Dark").tag("dark")
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 180)
+                if previewCape.fileStem != cape.fileStem {
+                    Label("Previewing \(previewCape.name) \u{00B7} \(previewIsDark ? "Dark" : "Light") Mode", systemImage: "eye")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Toggle("Separate Light & Dark Cursors", isOn: Binding(
+                get: { state.appearanceEnabled },
+                set: { state.setAppearanceEnabled($0) }
+            ))
+            if state.appearanceEnabled {
+                Picker("Light Mode", selection: Binding(
+                    get: { state.lightCursorStem },
+                    set: { state.setLightCursorStem($0) }
+                )) {
+                    Text("Same as Current").tag("")
+                    ForEach(state.capes, id: \.fileStem) { candidate in
+                        Text(candidate.name).tag(candidate.fileStem)
+                    }
+                }
+                Picker("Dark Mode", selection: Binding(
+                    get: { state.darkCursorStem },
+                    set: { state.setDarkCursorStem($0) }
+                )) {
+                    Text("Same as Current").tag("")
+                    ForEach(state.capes, id: \.fileStem) { candidate in
+                        Text(candidate.name).tag(candidate.fileStem)
+                    }
+                }
+            }
+        }
+    }
+
     private var metaLine: String {
         var parts = [String(format: "Version %.1f", cape.capeVersion), "\(cape.cursors.count) cursors"]
         if cape.hiDPI { parts.append("HiDPI") }
@@ -96,10 +166,8 @@ struct HomeView: View {
         ZStack {
             RoundedRectangle(cornerRadius: 10)
                 .fill(Color.secondary.opacity(0.12))
-            if let image = cape.arrowCursor?.previewImage {
-                Image(nsImage: image)
-                    .resizable()
-                    .scaledToFit()
+            if let cursor = previewCape.arrowCursor {
+                AnimatingCursorView(cursor: cursor)
                     .frame(width: 96, height: 96)
                     .padding(12)
             } else {
