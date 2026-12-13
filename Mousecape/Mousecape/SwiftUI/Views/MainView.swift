@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct MainView: View {
     @EnvironmentObject private var state: AppState
+    @State private var showingStore = false
 
     var body: some View {
         NavigationSplitView {
@@ -41,6 +42,11 @@ struct MainView: View {
                                 .labelStyle(.iconOnly)
                         }
                         .help("Reload")
+                        Button { showingStore = true } label: {
+                            Label("Store", systemImage: "cart")
+                                .labelStyle(.iconOnly)
+                        }
+                        .help("Store")
                     }
                 }
             }
@@ -57,6 +63,10 @@ struct MainView: View {
         }
         .onOpenURL { url in
             state.handleOpen(url)
+        }
+        .sheet(isPresented: $showingStore) {
+            StoreView()
+                .environmentObject(state)
         }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             handleDrop(providers)
