@@ -14,9 +14,6 @@ import Combine
 class CursorState: ObservableObject {
     @Published var currentCapeName: String = ""
     @Published var appearanceCursorsEnabled: Bool = false
-    @Published var lightCursor: String = ""
-    @Published var darkCursor: String = ""
-    @Published var availableCapes: [String] = []
     private var observer: NSObjectProtocol?
     private var cfObserverContext: UnsafeMutableRawPointer?
 
@@ -92,20 +89,7 @@ class CursorState: ObservableObject {
         }
 
         let domain = "com.sdmj76.Mousecape" as CFString
-        let prefString = { (key: String) -> String in
-            (CFPreferencesCopyValue(key as CFString, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? String) ?? ""
-        }
-        lightCursor = prefString("MCLightCursor")
-        darkCursor = prefString("MCDarkCursor")
         appearanceCursorsEnabled = (CFPreferencesCopyValue("MCAppearanceCursorsEnabled" as CFString, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? NSNumber)?.boolValue ?? false
-        availableCapes = Self.installedCapeIdentifiers()
-    }
-
-    static func installedCapeIdentifiers() -> [String] {
-        let capesDir = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Mousecape/capes")
-        let files = (try? FileManager.default.contentsOfDirectory(at: capesDir, includingPropertiesForKeys: nil)) ?? []
-        return files.filter { $0.pathExtension == "cape" }.map { $0.deletingPathExtension().lastPathComponent }.sorted()
     }
 
     func setAppearanceCursorsEnabled(_ enabled: Bool) {
@@ -113,15 +97,6 @@ class CursorState: ObservableObject {
         appearanceCursorsEnabled = enabled
     }
 
-    func setLightCursor(_ identifier: String) {
-        MCSetPreferenceValue(identifier, "MCLightCursor")
-        lightCursor = identifier
-    }
-
-    func setDarkCursor(_ identifier: String) {
-        MCSetPreferenceValue(identifier, "MCDarkCursor")
-        darkCursor = identifier
-    }
 }
 
 /// Copies themes bundled in the main app (Contents/Resources/BundledThemes)
@@ -194,14 +169,11 @@ struct MenuBarContentView: View {
             .padding(.vertical, 2)
 
             if cursorState.appearanceCursorsEnabled {
-                appearancePicker(title: "Light", selection: Binding(
-                    get: { cursorState.lightCursor },
-                    set: { cursorState.setLightCursor($0) }
-                ))
-                appearancePicker(title: "Dark", selection: Binding(
-                    get: { cursorState.darkCursor },
-                    set: { cursorState.setDarkCursor($0) }
-                ))
+                Text(String(localized: "Pick per-mode cursors in the main window."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 2)
             }
 
             Divider()
@@ -224,20 +196,6 @@ struct MenuBarContentView: View {
             }
             .keyboardShortcut("q", modifiers: .command)
         }
-    }
-
-    @ViewBuilder
-    private func appearancePicker(title: String, selection: Binding<String>) -> some View {
-        Picker(selection: selection) {
-            Text(String(localized: "Same as Current")).tag("")
-            ForEach(cursorState.availableCapes, id: \.self) { ident in
-                Text(ident).tag(ident)
-            }
-        } label: {
-            Text(title)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 2)
     }
 
     private func openMainApp() {

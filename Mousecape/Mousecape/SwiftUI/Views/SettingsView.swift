@@ -55,30 +55,11 @@ struct SettingsView: View {
                     )
                 )
                 if state.appearanceEnabled {
-                    Picker(
-                        "Light Mode",
-                        selection: Binding(
-                            get: { state.lightCursorStem },
-                            set: { state.setLightCursorStem($0) }
-                        )
-                    ) {
-                        Text("Same as Current").tag("")
-                        ForEach(state.capes) { cape in
-                            Text(cape.name).tag(cape.fileStem)
-                        }
-                    }
-                    Picker(
-                        "Dark Mode",
-                        selection: Binding(
-                            get: { state.darkCursorStem },
-                            set: { state.setDarkCursorStem($0) }
-                        )
-                    ) {
-                        Text("Same as Current").tag("")
-                        ForEach(state.capes) { cape in
-                            Text(cape.name).tag(cape.fileStem)
-                        }
-                    }
+                    LabeledContent("Light Mode", value: slotName(state.lightCursorStem))
+                    LabeledContent("Dark Mode", value: slotName(state.darkCursorStem))
+                    Text("Assign cursors in the main window: select a cape, then use its Light/Dark slot buttons.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     Text("The matching cape applies automatically when macOS switches appearance.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -103,5 +84,12 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: 460)
+    }
+
+    private func slotName(_ stem: String) -> String {
+        guard !stem.isEmpty, let cape = state.capes.first(where: { $0.fileStem == stem }) else {
+            return String(localized: "Same as Current")
+        }
+        return cape.name
     }
 }

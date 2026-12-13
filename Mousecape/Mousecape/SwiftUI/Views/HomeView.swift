@@ -11,6 +11,14 @@ struct HomeView: View {
         cape.identifier == state.appliedIdentifier
     }
 
+    private var lightSlotCape: Cape? {
+        state.capes.first(where: { $0.fileStem == state.lightCursorStem })
+    }
+
+    private var darkSlotCape: Cape? {
+        state.capes.first(where: { $0.fileStem == state.darkCursorStem })
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -39,7 +47,11 @@ struct HomeView: View {
                 }
 
                 if state.appearanceEnabled {
-                    Text("Applies save to the current appearance slot.")
+                    HStack(spacing: 12) {
+                        slotCard(title: "Light Mode", assigned: lightSlotCape, isDark: false)
+                        slotCard(title: "Dark Mode", assigned: darkSlotCape, isDark: true)
+                    }
+                    Text("Applying a cape also saves it to the slot for the current appearance.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -96,6 +108,55 @@ struct HomeView: View {
         if cape.hiDPI { parts.append("HiDPI") }
         return parts.joined(separator: " \u{00B7} ")
     }
+
+    @ViewBuilder
+    private func slotCard(title: LocalizedStringKey, assigned: Cape?, isDark: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(isDark ? Color.black : Color.white)
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.primary.opacity(0.15)))
+                if let cursor = assigned?.arrowCursor {
+                    AnimatingCursorView(cursor: cursor)
+                        .frame(width: 44, height: 44)
+                } else {
+                    Image(systemName: "cursorarrow.rays")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(height: 64)
+            HStack(spacing: 6) {
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                Spacer()
+                if assigned != nil {
+                    Button {
+                        if isDark { state.setDarkCursorStem("") } else { state.setLightCursorStem("") }
+                    } label: {
+                        Label("Clear assignment", systemImage: "xmark.circle.fill")
+                            .labelStyle(.iconOnly)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Clear assignment")
+                }
+            }
+            Text(assigned?.name ?? "Same as Current")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Button("Use Selected") {
+                if isDark { state.setDarkCursorStem(cape.fileStem) } else { state.setLightCursorStem(cape.fileStem) }
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .frame(maxWidth: .infinity)
+            .disabled(assigned?.fileStem == cape.fileStem)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color.secondary.opacity(isDark ? 0.10 : 0.05)))
+    }
+
 
     @ViewBuilder
     private var previewBox: some View {

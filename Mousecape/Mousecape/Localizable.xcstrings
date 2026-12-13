@@ -500,6 +500,56 @@
           }
         }
       }
+    },
+    "Use Selected": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Selected"
+          }
+        }
+      }
+    },
+    "Clear assignment": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear assignment"
+          }
+        }
+      }
+    },
+    "Applying a cape also saves it to the slot for the current appearance.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applying a cape also saves it to the slot for the current appearance."
+          }
+        }
+      }
+    },
+    "Assign cursors in the main window: select a cape, then use its Light/Dark slot buttons.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assign cursors in the main window: select a cape, then use its Light/Dark slot buttons."
+          }
+        }
+      }
+    },
+    "Pick per-mode cursors in the main window.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick per-mode cursors in the main window."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
