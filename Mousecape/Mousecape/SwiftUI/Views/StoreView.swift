@@ -13,6 +13,7 @@ private struct StoreTheme: Decodable, Identifiable {
     let file: String
     let sha256: String
     let bytes: Int
+    let preview: String?
 
     var id: String { identifier }
 }
@@ -70,6 +71,7 @@ struct StoreView: View {
             } else {
                 List(visibleThemes) { theme in
                     HStack {
+                        previewImage(theme)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(theme.name).lineLimit(1)
                             Text(theme.author.isEmpty ? theme.identifier : theme.author)
@@ -98,6 +100,23 @@ struct StoreView: View {
         }
         .frame(width: 560, height: 520)
         .task { await loadCatalog() }
+    }
+
+    private func previewImage(_ theme: StoreTheme) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.15))
+            if let preview = theme.preview,
+               let url = URL(string: "https://raw.githubusercontent.com/wiggly-sheets/mousecape-themes/main/" + preview) {
+                AsyncImage(url: url) { image in
+                    image.resizable().scaledToFit()
+                } placeholder: {
+                    Image(systemName: "cursorarrow.rays").foregroundStyle(.secondary)
+                }
+            } else {
+                Image(systemName: "cursorarrow.rays").foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: 44, height: 44)
     }
 
     private func loadCatalog() async {
