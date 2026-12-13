@@ -1,68 +1,188 @@
 {
-  "images" : [
+  "images": [
     {
-      "size" : "16x16",
-      "idiom" : "mac",
-      "filename" : "Mousecape-10 (dragged).png",
-      "scale" : "1x"
+      "size": "16x16",
+      "idiom": "macosx",
+      "filename": "icon_16x16_1x.png",
+      "scale": "1x"
     },
     {
-      "size" : "16x16",
-      "idiom" : "mac",
-      "filename" : "Mousecape-9 (dragged).png",
-      "scale" : "2x"
+      "size": "16x16",
+      "idiom": "macosx",
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "icon_dark_16x16_1x.png",
+      "scale": "1x"
     },
     {
-      "size" : "32x32",
-      "idiom" : "mac",
-      "filename" : "Mousecape-8 (dragged).png",
-      "scale" : "1x"
+      "size": "16x16",
+      "idiom": "macosx",
+      "filename": "icon_16x16_2x.png",
+      "scale": "2x"
     },
     {
-      "size" : "32x32",
-      "idiom" : "mac",
-      "filename" : "Mousecape-7 (dragged).png",
-      "scale" : "2x"
+      "size": "16x16",
+      "idiom": "macosx",
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "icon_dark_16x16_2x.png",
+      "scale": "2x"
     },
     {
-      "size" : "128x128",
-      "idiom" : "mac",
-      "filename" : "Mousecape-6 (dragged).png",
-      "scale" : "1x"
+      "size": "32x32",
+      "idiom": "macosx",
+      "filename": "icon_32x32_1x.png",
+      "scale": "1x"
     },
     {
-      "size" : "128x128",
-      "idiom" : "mac",
-      "filename" : "Mousecape-5 (dragged).png",
-      "scale" : "2x"
+      "size": "32x32",
+      "idiom": "macosx",
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "icon_dark_32x32_1x.png",
+      "scale": "1x"
     },
     {
-      "size" : "256x256",
-      "idiom" : "mac",
-      "filename" : "Mousecape-4 (dragged).png",
-      "scale" : "1x"
+      "size": "32x32",
+      "idiom": "macosx",
+      "filename": "icon_32x32_2x.png",
+      "scale": "2x"
     },
     {
-      "size" : "256x256",
-      "idiom" : "mac",
-      "filename" : "Mousecape-3 (dragged).png",
-      "scale" : "2x"
+      "size": "32x32",
+      "idiom": "macosx",
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "icon_dark_32x32_2x.png",
+      "scale": "2x"
     },
     {
-      "size" : "512x512",
-      "idiom" : "mac",
-      "filename" : "Mousecape-2 (dragged).png",
-      "scale" : "1x"
+      "size": "128x128",
+      "idiom": "macosx",
+      "filename": "icon_128x128_1x.png",
+      "scale": "1x"
     },
     {
-      "size" : "512x512",
-      "idiom" : "mac",
-      "filename" : "Mousecape-1 (dragged).png",
-      "scale" : "2x"
+      "size": "128x128",
+      "idiom": "macosx",
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "icon_dark_128x128_1x.png",
+      "scale": "1x"
+    },
+    {
+      "size": "128x128",
+      "idiom": "macosx",
+      "filename": "icon_128x128_2x.png",
+      "scale": "2x"
+    },
+    {
+      "size": "128x128",
+      "idiom": "macosx",
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "icon_dark_128x128_2x.png",
+      "scale": "2x"
+    },
+    {
+      "size": "256x256",
+      "idiom": "macosx",
+      "filename": "icon_256x256_1x.png",
+      "scale": "1x"
+    },
+    {
+      "size": "256x256",
+      "idiom": "macosx",
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "icon_dark_256x256_1x.png",
+      "scale": "1x"
+    },
+    {
+      "size": "256x256",
+      "idiom": "macosx",
+      "filename": "icon_256x256_2x.png",
+      "scale": "2x"
+    },
+    {
+      "size": "256x256",
+      "idiom": "macosx",
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "icon_dark_256x256_2x.png",
+      "scale": "2x"
+    },
+    {
+      "size": "512x512",
+      "idiom": "macosx",
+      "filename": "icon_512x512_1x.png",
+      "scale": "1x"
+    },
+    {
+      "size": "512x512",
+      "idiom": "macosx",
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "icon_dark_512x512_1x.png",
+      "scale": "1x"
+    },
+    {
+      "size": "512x512",
+      "idiom": "macosx",
+      "filename": "icon_512x512_2x.png",
+      "scale": "2x"
+    },
+    {
+      "size": "512x512",
+      "idiom": "macosx",
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "icon_dark_512x512_2x.png",
+      "scale": "2x"
     }
   ],
-  "info" : {
-    "version" : 1,
-    "author" : "xcode"
+  "info": {
+    "version": 1,
+    "author": "xcode"
   }
 }
