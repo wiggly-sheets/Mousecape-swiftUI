@@ -27,15 +27,20 @@ struct MainView: View {
             }
             .navigationTitle("Capes")
             .searchable(text: $state.searchText, prompt: "Search capes")
+            .navigationSplitViewColumnWidth(min: 232, ideal: 260, max: 340)
             .toolbar {
                 ToolbarItem {
-                    Button(action: state.importPanel) {
-                        Label("Import", systemImage: "square.and.arrow.down")
-                    }
-                }
-                ToolbarItem {
-                    Button(action: state.reload) {
-                        Label("Reload", systemImage: "arrow.clockwise")
+                    HStack(spacing: 4) {
+                        Button(action: state.importPanel) {
+                            Label("Import", systemImage: "square.and.arrow.down")
+                                .labelStyle(.iconOnly)
+                        }
+                        .help("Import")
+                        Button(action: state.reload) {
+                            Label("Reload", systemImage: "arrow.clockwise")
+                                .labelStyle(.iconOnly)
+                        }
+                        .help("Reload")
                     }
                 }
             }
