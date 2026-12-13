@@ -1,0 +1,103 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build & Release
+    runs-on: xcode-27
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Select Xcode
+        run: |
+          xcode="$(find /Applications -maxdepth 1 -name 'Xcode_27*.app' -print 2>/dev/null | sort -V | tail -1)"
+          if [ -z "$xcode" ]; then
+            echo "::error::no Xcode 27 installation on this runner"
+            ls /Applications
+            exit 1
+          fi
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+
+      - name: The tag must sit on the default branch
+        run: |
+          set -euo pipefail
+          branch="${{ github.event.repository.default_branch }}"
+          git fetch --quiet origin "$branch"
+          if ! git merge-base --is-ancestor HEAD "origin/$branch"; then
+            echo "::error::The tag ${GITHUB_REF_NAME} is not on origin/$branch; cut it from the default branch"
+            exit 1
+          fi
+
+      - name: Install build tools
+        run: brew install create-dmg
+
+      - name: Validate release version
+        id: version
+        run: |
+          TAG_VERSION="${GITHUB_REF#refs/tags/v}"
+          REPOSITORY_VERSION="$(tr -d '[:space:]' < VERSION)"
+          if [ "$REPOSITORY_VERSION" != "$TAG_VERSION" ]; then
+            echo "::error::Release tag v$TAG_VERSION does not match VERSION ($REPOSITORY_VERSION)"
+            exit 1
+          fi
+          echo "tag=$TAG_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Run tests
+        run: make test
+
+      - name: Build and verify
+        env:
+          VERSION: ${{ steps.version.outputs.tag }}
+        run: |
+          make release-artifacts VERSION="$VERSION"
+          make verify VERSION="$VERSION"
+
+      - name: Write the release notes
+        env:
+          VERSION: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          ./scripts/changelog.sh notes "$VERSION" > release-notes.md
+          {
+            echo ""
+            echo "## Checksums"
+            echo ""
+            echo '```'
+            cat "release/checksums.txt"
+            echo '```'
+          } >> release-notes.md
+
+      - name: Verify release assets
+        env:
+          VERSION: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          test -s "release/Mousecape-$VERSION-arm64.dmg"
+          test -s "release/Mousecape-$VERSION-x86_64.dmg"
+          test -s "release/checksums.txt"
+          (cd release && shasum -a 256 -c checksums.txt)
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Mousecape ${{ steps.version.outputs.tag }}
+          tag_name: ${{ github.ref_name }}
+          body_path: release-notes.md
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: |
+            release/Mousecape-${{ steps.version.outputs.tag }}-arm64.dmg
+            release/Mousecape-${{ steps.version.outputs.tag }}-x86_64.dmg
+            release/checksums.txt
+          fail_on_unmatched_files: true

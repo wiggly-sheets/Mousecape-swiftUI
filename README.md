@@ -56,7 +56,7 @@ English | [中文](README_zh.md)
 - Animated/static cursor toggle — switch each theme between animated and static cursors, applied system-wide
 - Quickly preview Windows format pointers and support quick preview for macOS.
 - Left-hand mode: mirror cursors horizontally for left-handed users
-- Multi-language support: English, Simplified Chinese, Traditional Chinese, Japanese, Korean, German, French
+- Multi-language support: English, Simplified Chinese, Traditional Chinese, Japanese, Korean, German, French (original app; this rebuild currently ships English strings)
 - Separate light and dark cursors (fork addition): enable **Separate Light & Dark Cursors** in Settings (or in the menu-bar helper menu) and pick a theme for each appearance; the applied cursor switches automatically when macOS switches appearance. Preference keys: `MCLightCursor`, `MCDarkCursor`, `MCAppearanceCursorsEnabled` in the `com.sdmj76.Mousecape` preferences domain (empty or disabled falls back to the normally applied cursor)
 - Bundled themes (fork addition): the app ships with a collection of cursor themes that are copied into your library on first launch (existing themes are never overwritten)
 - Import other cursor formats (fork addition): the in-app Import button and drag-and-drop accept `.cape` files, MaCursor `.cursor` themes, and Windows `.cur`/`.ani` files, `.inf` schemes, and folders of them. SVG and raster images (PNG, JPG, GIF, TIFF, HEIC, WebP, BMP) can be imported as single-cursor themes, and any cursor can be redrawn from scratch in the built-in pixel editor. Light/dark theme pickers live in the main window next to a live preview, and cursor scale goes from 0.25x to 4x. The bundled `mousecloak` CLI converts the same inputs from the terminal: `mousecloak import <path> [-o output.cape] [--inf-path scheme.inf]`
@@ -77,9 +77,15 @@ The rebuilt editor covers applying and resetting themes, importing and convertin
 ### System Requirements
 
 - macOS Sonoma (14) or later
-- Support Architectures: runs on both Intel and Apple Silicon Macs (Universal Binary)
+- Support Architectures: separate builds for Intel and Apple Silicon Macs
 
-Download the latest version from the [Releases](https://github.com/sdmj76/Mousecape-swiftUI/releases) section of this GitHub page.
+Install with Homebrew:
+
+```bash
+brew install --cask wiggly-sheets/tap/mousecape
+```
+
+Or download the latest version from the [Releases](https://github.com/wiggly-sheets/Mousecape-swiftUI/releases) section of this GitHub page.
 
 If you encounter any problems, we recommend that you first check the [Troubleshooting](#troubleshooting) section.
 
