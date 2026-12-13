@@ -59,7 +59,7 @@ English | [中文](README_zh.md)
 - Multi-language support: English, Simplified Chinese, Traditional Chinese, Japanese, Korean, German, French
 - Separate light and dark cursors (fork addition): enable **Separate Light & Dark Cursors** in Settings (or in the menu-bar helper menu) and pick a theme for each appearance; the applied cursor switches automatically when macOS switches appearance. Preference keys: `MCLightCursor`, `MCDarkCursor`, `MCAppearanceCursorsEnabled` in the `com.sdmj76.Mousecape` preferences domain (empty or disabled falls back to the normally applied cursor)
 - Bundled themes (fork addition): the app ships with a collection of cursor themes that are copied into your library on first launch (existing themes are never overwritten)
-- Import other cursor formats (fork addition): the in-app Import button and drag-and-drop accept `.cape` files, MaCursor `.cursor` themes, and Windows `.cur`/`.ani` files, `.inf` schemes, and folders of them. The bundled `mousecloak` CLI converts the same inputs from the terminal: `mousecloak import <path> [-o output.cape] [--inf-path scheme.inf]`
+- Import other cursor formats (fork addition): the in-app Import button and drag-and-drop accept `.cape` files, MaCursor `.cursor` themes, and Windows `.cur`/`.ani` files, `.inf` schemes, and folders of them. SVG and raster images (PNG, JPG, GIF, TIFF, HEIC, WebP, BMP) can be imported as single-cursor themes, and any cursor can be redrawn from scratch in the built-in pixel editor. Light/dark theme pickers live in the main window next to a live preview, and cursor scale goes from 0.25x to 4x. The bundled `mousecloak` CLI converts the same inputs from the terminal: `mousecloak import <path> [-o output.cape] [--inf-path scheme.inf]`
 
 ## Building from source (this fork)
 
@@ -71,7 +71,7 @@ cd Mousecape-swiftUI
 xcodebuild -project Mousecape/Mousecape.xcodeproj -scheme Mousecape build
 ```
 
-The rebuilt editor covers applying and resetting themes, importing and converting cursor formats, editing cursor hotspots and sizes, per-appearance light/dark themes, cursor scale, and left/right handedness. It does not yet reproduce every feature of the original private app: there is currently no drag-to-place hotspot editing, animation preview, add-cursor sheet, or localization beyond the strings bundled with the original engine. The app also ships without an app icon asset; add one under `Mousecape/Mousecape/Assets.xcassets/` to brand your build.
+The rebuilt editor covers applying and resetting themes, importing and converting cursor formats, editing cursor hotspots and sizes, per-appearance light/dark themes, cursor scale, and left/right handedness. It includes drag-to-place hotspot editing in the editor preview, animated cursor previews, an add-cursor sheet (from an image/SVG or drawn pixel by pixel), English localization strings, and the upstream Mousecape app icon. It does not reproduce every feature of the original private app.
 
 ## Download & Installation
 ### System Requirements
