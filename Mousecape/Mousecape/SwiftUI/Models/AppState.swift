@@ -209,14 +209,118 @@ final class AppState: ObservableObject {
 
     func handleOpen(_ url: URL) {
         DirectoryLocations.ensureCapesDirectory()
-        let ext = url.pathExtension.lowercased()
         let isDirectory = (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory ?? false
-        let stem: String
         if isDirectory {
-            stem = url.lastPathComponent
-        } else {
-            stem = (url.lastPathComponent as NSString).deletingPathExtension
+            importFolder(url)
+            return
         }
+        do {
+            let result = try importOne(url)
+            if let duplicateName = removeIfDuplicate(destination: result.destination, knownHashes: libraryContentHashes()) {
+                reload()
+                alertMessage = "Already in library (identical cursors): \(duplicateName)"
+                return
+            }
+            reload()
+            selectedCapeID = capes.first(where: { $0.fileURL == result.destination })?.id
+            if !result.warnings.isEmpty {
+                alertMessage = result.warnings.joined(separator: "\n")
+            }
+        } catch {
+            alertMessage = error.localizedDescription
+        }
+    }
+
+    private func libraryContentHashes(excluding excludedPath: String? = nil) -> Set<String> {
+        var hashes = Set<String>()
+        for cape in capes where cape.fileURL.path != excludedPath {
+            hashes.insert(CursorLibrary.contentHash(of: cape))
+        }
+        return hashes
+    }
+
+    private func removeIfDuplicate(destination: URL, knownHashes: Set<String>) -> String? {
+        guard let imported = CursorLibrary.load(url: destination) else { return nil }
+        guard knownHashes.contains(CursorLibrary.contentHash(of: imported)) else { return nil }
+        try? FileManager.default.removeItem(at: destination)
+        return imported.name
+    }
+
+    private func importFolder(_ folder: URL) {
+        let candidates = CursorLibrary.batchCandidates(in: folder)
+        guard !candidates.isEmpty else {
+            alertMessage = "No importable cursor files found in \(folder.lastPathComponent)."
+            return
+        }
+        let extensions = Set(candidates.map { $0.pathExtension.lowercased() })
+        let isWindowsScheme = extensions.isSubset(of: ["cur", "ani", "inf"]) && extensions.contains("inf")
+        if isWindowsScheme {
+            do {
+                let destination = uniqueDestination(stem: folder.lastPathComponent)
+                let warnings = try convertWindowsCape(at: folder.path, infPath: nil, to: destination.path).warnings
+                normalizeIdentifier(at: destination)
+                reload()
+                selectedCapeID = capes.first(where: { $0.fileURL == destination })?.id
+                if !warnings.isEmpty {
+                    alertMessage = warnings.joined(separator: "\n")
+                }
+            } catch {
+                alertMessage = error.localizedDescription
+            }
+            return
+        }
+        var knownHashes = libraryContentHashes()
+        var importedCount = 0
+        var duplicateCount = 0
+        var failures: [String] = []
+        var importWarnings: [String] = []
+        var firstImported: URL?
+        for candidate in candidates {
+            do {
+                let result = try importOne(candidate)
+                importWarnings.append(contentsOf: result.warnings.map { "\(candidate.lastPathComponent): \($0)" })
+                if removeIfDuplicate(destination: result.destination, knownHashes: knownHashes) != nil {
+                    duplicateCount += 1
+                    continue
+                }
+                if let imported = CursorLibrary.load(url: result.destination) {
+                    knownHashes.insert(CursorLibrary.contentHash(of: imported))
+                }
+                importedCount += 1
+                if firstImported == nil { firstImported = result.destination }
+            } catch {
+                failures.append("\(candidate.lastPathComponent): \(error.localizedDescription)")
+            }
+        }
+        reload()
+        selectedCapeID = firstImported.flatMap { destination in capes.first(where: { $0.fileURL == destination })?.id }
+        var lines: [String] = []
+        lines.append("Imported \(importedCount) cursor\(importedCount == 1 ? "" : "s").")
+        if duplicateCount > 0 {
+            lines.append("Skipped \(duplicateCount) duplicate\(duplicateCount == 1 ? "" : "s") (identical cursors already in library).")
+        }
+        if !failures.isEmpty {
+            lines.append("Skipped \(failures.count) file\(failures.count == 1 ? "" : "s"):")
+            lines.append(contentsOf: failures.prefix(8).map { "• \($0)" })
+            if failures.count > 8 { lines.append("• …and \(failures.count - 8) more") }
+        }
+        lines.append(contentsOf: importWarnings.prefix(8))
+        alertMessage = lines.joined(separator: "\n")
+    }
+
+    private func normalizeIdentifier(at destination: URL) {
+        if var imported = CursorLibrary.load(url: destination) {
+            let destinationStem = (destination.lastPathComponent as NSString).deletingPathExtension
+            if imported.identifier != destinationStem {
+                imported.identifier = destinationStem
+                try? CursorLibrary.save(imported, to: destination)
+            }
+        }
+    }
+
+    private func importOne(_ url: URL) throws -> (destination: URL, warnings: [String]) {
+        let ext = url.pathExtension.lowercased()
+        let stem = (url.lastPathComponent as NSString).deletingPathExtension
         let imageExtensions = ["svg", "png", "jpg", "jpeg", "gif", "tiff", "tif", "heic", "webp", "bmp"]
         let destinationStem: String
         if ext == "cape" {
@@ -227,46 +331,25 @@ final class AppState: ObservableObject {
             destinationStem = stem
         }
         let destination = uniqueDestination(stem: destinationStem)
-
         var importWarnings: [String] = []
-        do {
-            switch ext {
-            case "cape":
-                try FileManager.default.copyItem(at: url, to: destination)
-            case "cursor":
-                importWarnings = try convertMacursorCape(at: url.path, to: destination.path).warnings
-            case "cur", "ani":
-                importWarnings = try convertWindowsCape(at: url.path, infPath: nil, to: destination.path).warnings
-            case "inf":
-                importWarnings = try convertWindowsCape(at: url.path, infPath: url.path, to: destination.path).warnings
-            case "svg", "png", "jpg", "jpeg", "gif", "tiff", "tif", "heic", "webp", "bmp":
-                try createCape(fromImageAt: url, identifier: destinationStem, to: destination)
-            default:
-                guard isDirectory else {
-                    alertMessage = "Unsupported file: \(url.lastPathComponent)"
-                    return
-                }
-                importWarnings = try convertWindowsCape(at: url.path, infPath: nil, to: destination.path).warnings
-            }
-            // The daemon resolves "<Identifier>.cape", so the internal
-            // identifier must match the library filename stem.
-            if var imported = CursorLibrary.load(url: destination) {
-                let destinationStem = (destination.lastPathComponent as NSString).deletingPathExtension
-                if imported.identifier != destinationStem {
-                    imported.identifier = destinationStem
-                    try CursorLibrary.save(imported, to: destination)
-                }
-            }
-        } catch {
-            alertMessage = error.localizedDescription
-            return
+        switch ext {
+        case "cape":
+            try FileManager.default.copyItem(at: url, to: destination)
+        case "cursor":
+            importWarnings = try convertMacursorCape(at: url.path, to: destination.path).warnings
+        case "cur", "ani":
+            importWarnings = try convertWindowsCape(at: url.path, infPath: nil, to: destination.path).warnings
+        case "inf":
+            importWarnings = try convertWindowsCape(at: url.path, infPath: url.path, to: destination.path).warnings
+        case "svg", "png", "jpg", "jpeg", "gif", "tiff", "tif", "heic", "webp", "bmp":
+            try createCape(fromImageAt: url, identifier: destinationStem, to: destination)
+        default:
+            throw NSError(domain: "Mousecape", code: 1, userInfo: [NSLocalizedDescriptionKey: "Unsupported file: \(url.lastPathComponent)"])
         }
-        reload()
-        selectedCapeID = capes.first(where: { $0.fileURL == destination })?.id
-        if !importWarnings.isEmpty {
-            alertMessage = importWarnings.joined(separator: "\n")
-        }
+        normalizeIdentifier(at: destination)
+        return (destination, importWarnings)
     }
+
 
     private func sanitizedIdentifierStem(_ stem: String) -> String {
         let mapped = stem.lowercased().map { character in

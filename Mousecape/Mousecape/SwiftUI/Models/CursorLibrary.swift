@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 enum CursorLibrary {
     static func load(url: URL) -> Cape? {
@@ -66,6 +67,45 @@ enum CursorLibrary {
         )
         try data.write(to: url, options: .atomic)
     }
+
+    static let importableExtensions: Set<String> = [
+        "cape", "cur", "ani", "inf", "cursor",
+        "svg", "png", "jpg", "jpeg", "gif", "tiff", "tif", "heic", "webp", "bmp",
+    ]
+
+    /// Stable fingerprint of cursor content only (not name/identifier/file),
+    /// used to skip duplicate imports while keeping edited variants.
+    static func contentHash(of cape: Cape) -> String {
+        var data = Data()
+        data.append(cape.hiDPI ? UInt8(1) : UInt8(0))
+        for cursor in cape.cursors.sorted(by: { $0.identifier < $1.identifier }) {
+            data.append(contentsOf: cursor.identifier.utf8)
+            data.append(0xFF)
+            data.append(contentsOf: "\(cursor.frameCount)|\(cursor.frameDuration.bitPattern)|\(cursor.hotSpotX.bitPattern)|\(cursor.hotSpotY.bitPattern)|\(cursor.pointsWide)|\(cursor.pointsHigh)\n".utf8)
+            for representation in cursor.representations {
+                var count = UInt64(representation.count).littleEndian
+                withUnsafeBytes(of: &count) { data.append(contentsOf: $0) }
+                data.append(representation)
+            }
+        }
+        return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func batchCandidates(in folder: URL) -> [URL] {
+        let enumerator = FileManager.default.enumerator(
+            at: folder,
+            includingPropertiesForKeys: [.isRegularFileKey],
+            options: [.skipsHiddenFiles]
+        )
+        var urls: [URL] = []
+        while let url = enumerator?.nextObject() as? URL {
+            guard importableExtensions.contains(url.pathExtension.lowercased()) else { continue }
+            let isRegular = (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile ?? false
+            if isRegular { urls.append(url) }
+        }
+        return urls.sorted { $0.path < $1.path }
+    }
+
 
     /// Display names mirror cursorMap() in mousecloak/MCDefs.m.
     static func displayName(forIdentifier identifier: String) -> String {
