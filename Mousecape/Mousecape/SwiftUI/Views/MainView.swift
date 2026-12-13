@@ -28,7 +28,7 @@ struct MainView: View {
             }
             .navigationTitle("Capes")
             .searchable(text: $state.searchText, prompt: "Search capes")
-            .navigationSplitViewColumnWidth(min: 232, ideal: 260, max: 340)
+            .navigationSplitViewColumnWidth(min: 288, ideal: 300, max: 360)
             .toolbar {
                 ToolbarItem {
                     HStack(spacing: 4) {
