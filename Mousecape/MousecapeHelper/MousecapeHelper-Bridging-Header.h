@@ -22,6 +22,8 @@ void ResetCursorsToDefault(void);
 
 // Preferences (returns C string, caller must not free)
 const char* MCPrefsGetLastAppliedCapePath(void);
+#import <Foundation/Foundation.h>
+void MCSetPreferenceValue(id value, NSString *key);
 
 // Simple logging wrapper for Swift
 void HelperLog(const char* message);

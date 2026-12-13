@@ -13,6 +13,10 @@ import Combine
 @MainActor
 class CursorState: ObservableObject {
     @Published var currentCapeName: String = ""
+    @Published var appearanceCursorsEnabled: Bool = false
+    @Published var lightCursor: String = ""
+    @Published var darkCursor: String = ""
+    @Published var availableCapes: [String] = []
     private var observer: NSObjectProtocol?
     private var cfObserverContext: UnsafeMutableRawPointer?
 
@@ -86,6 +90,61 @@ class CursorState: ObservableObject {
         } else {
             currentCapeName = ""
         }
+
+        let domain = "com.sdmj76.Mousecape" as CFString
+        let prefString = { (key: String) -> String in
+            (CFPreferencesCopyValue(key as CFString, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? String) ?? ""
+        }
+        lightCursor = prefString("MCLightCursor")
+        darkCursor = prefString("MCDarkCursor")
+        appearanceCursorsEnabled = (CFPreferencesCopyValue("MCAppearanceCursorsEnabled" as CFString, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? NSNumber)?.boolValue ?? false
+        availableCapes = Self.installedCapeIdentifiers()
+    }
+
+    static func installedCapeIdentifiers() -> [String] {
+        let capesDir = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/Mousecape/capes")
+        let files = (try? FileManager.default.contentsOfDirectory(at: capesDir, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "cape" }.map { $0.deletingPathExtension().lastPathComponent }.sorted()
+    }
+
+    func setAppearanceCursorsEnabled(_ enabled: Bool) {
+        MCSetPreferenceValue(NSNumber(value: enabled), "MCAppearanceCursorsEnabled")
+        appearanceCursorsEnabled = enabled
+    }
+
+    func setLightCursor(_ identifier: String) {
+        MCSetPreferenceValue(identifier, "MCLightCursor")
+        lightCursor = identifier
+    }
+
+    func setDarkCursor(_ identifier: String) {
+        MCSetPreferenceValue(identifier, "MCDarkCursor")
+        darkCursor = identifier
+    }
+}
+
+/// Copies themes bundled in the main app (Contents/Resources/BundledThemes)
+/// into the user's cape library on first launch. Existing files are never
+/// overwritten, so user edits and duplicates are preserved.
+func seedBundledThemesIfNeeded() {
+    let helperURL = Bundle.main.bundleURL
+    let mainAppURL = helperURL
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+    let bundledDir = mainAppURL.appendingPathComponent("Contents/Resources/BundledThemes")
+    let fm = FileManager.default
+    guard let files = try? fm.contentsOfDirectory(at: bundledDir, includingPropertiesForKeys: nil) else { return }
+    let capesDir = fm.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Application Support/Mousecape/capes")
+    try? fm.createDirectory(at: capesDir, withIntermediateDirectories: true)
+    for src in files where src.pathExtension == "cape" {
+        let dest = capesDir.appendingPathComponent(src.lastPathComponent)
+        if !fm.fileExists(atPath: dest.path) {
+            try? fm.copyItem(at: src, to: dest)
+        }
     }
 }
 
@@ -102,6 +161,28 @@ struct MenuBarContentView: View {
                     .padding(.vertical, 6)
                 Divider()
             }
+
+            Divider()
+
+            Toggle(String(localized: "Separate Light & Dark Cursors"), isOn: Binding(
+                get: { cursorState.appearanceCursorsEnabled },
+                set: { cursorState.setAppearanceCursorsEnabled($0) }
+            ))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 2)
+
+            if cursorState.appearanceCursorsEnabled {
+                appearancePicker(title: "Light", selection: Binding(
+                    get: { cursorState.lightCursor },
+                    set: { cursorState.setLightCursor($0) }
+                ))
+                appearancePicker(title: "Dark", selection: Binding(
+                    get: { cursorState.darkCursor },
+                    set: { cursorState.setDarkCursor($0) }
+                ))
+            }
+
+            Divider()
 
             Button(String(localized: "Open Mousecape")) {
                 openMainApp()
@@ -121,6 +202,20 @@ struct MenuBarContentView: View {
             }
             .keyboardShortcut("q", modifiers: .command)
         }
+    }
+
+    @ViewBuilder
+    private func appearancePicker(title: String, selection: Binding<String>) -> some View {
+        Picker(selection: selection) {
+            Text(String(localized: "Same as Current")).tag("")
+            ForEach(cursorState.availableCapes, id: \.self) { ident in
+                Text(ident).tag(ident)
+            }
+        } label: {
+            Text(title)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 2)
     }
 
     private func openMainApp() {

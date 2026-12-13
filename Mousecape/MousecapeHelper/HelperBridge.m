@@ -41,6 +41,11 @@ const char* MCPrefsGetLastAppliedCapePath(void) {
     return NULL;
 }
 
+// Write a preference through MCPrefs (posts Darwin prefsChanged for cursor keys)
+void MCSetPreferenceValue(id value, NSString *key) {
+    MCSetDefaultFor(value, key, (__bridge NSString *)kCFPreferencesCurrentUser, (__bridge NSString *)kCFPreferencesAnyHost);
+}
+
 // Reset cursors to system default
 void ResetCursorsToDefault(void) {
     // Use the same function as main app

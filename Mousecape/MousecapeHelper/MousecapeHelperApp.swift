@@ -88,6 +88,9 @@ class HelperAppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
+        // First launch: seed bundled themes into the user's cape library
+        seedBundledThemesIfNeeded()
+
         // Start session monitoring to keep cursors persistent
         startSessionMonitor()
         debugLog("Session monitor started")
