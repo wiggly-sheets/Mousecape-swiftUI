@@ -670,6 +670,16 @@
           }
         }
       }
+    },
+    "Reset Cursors to macOS Default": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset Cursors to macOS Default"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

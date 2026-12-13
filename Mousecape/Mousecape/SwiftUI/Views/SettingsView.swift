@@ -44,6 +44,10 @@ struct SettingsView: View {
                         set: { state.setLaunchHelper($0) }
                     )
                 )
+
+                Button("Reset Cursors to macOS Default", role: .destructive) {
+                    state.reset()
+                }
             }
 
             Section("Appearance") {

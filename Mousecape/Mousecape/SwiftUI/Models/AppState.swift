@@ -134,6 +134,9 @@ final class AppState: ObservableObject {
     func reset() {
         resetAllCursors()
         appliedIdentifier = nil
+        UserPreferences.baseCursor = nil
+        setLightCursorStem("")
+        setDarkCursorStem("")
     }
 
     func reapplyCurrent() {
