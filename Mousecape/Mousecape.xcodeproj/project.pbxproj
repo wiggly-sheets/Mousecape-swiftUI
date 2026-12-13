@@ -10,6 +10,9 @@
 		BD0000022F5B290000000001 /* BundledThemes in Resources */ = {isa = PBXBuildFile; fileRef = BD0000012F5B290000000001 /* BundledThemes */; };
 		BD0000042F5B290000000001 /* CursorImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0000032F5B290000000001 /* CursorImport.swift */; };
 		BD0000052F5B290000000001 /* CursorImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0000032F5B290000000001 /* CursorImport.swift */; };
+		BD0000112F5B290000000001 /* AnimatingCursorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0000102F5B290000000001 /* AnimatingCursorView.swift */; };
+		BD0000132F5B290000000001 /* AddCursorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0000122F5B290000000001 /* AddCursorSheet.swift */; };
+		BD0000152F5B290000000001 /* PixelCursorEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0000142F5B290000000001 /* PixelCursorEditor.swift */; };
 		BD0000062F5B290000000001 /* CursorImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0000032F5B290000000001 /* CursorImport.swift */; };
 		BD0000072F5B290000000001 /* CursorImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0000032F5B290000000001 /* CursorImport.swift */; };
 		1B57EC46401E4928B48C5E89 /* ArgumentParser in Frameworks */ = {isa = PBXBuildFile; productRef = 86D2A987242A45FBB21AE949 /* ArgumentParser */; };
@@ -154,6 +157,9 @@
 /* Begin PBXFileReference section */
 		BD0000012F5B290000000001 /* BundledThemes */ = {isa = PBXFileReference; lastKnownFileType = folder; path = BundledThemes; sourceTree = "<group>"; };
 		BD0000032F5B290000000001 /* CursorImport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CursorImport.swift; sourceTree = "<group>"; };
+		BD0000102F5B290000000001 /* AnimatingCursorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimatingCursorView.swift; sourceTree = "<group>"; };
+		BD0000122F5B290000000001 /* AddCursorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddCursorSheet.swift; sourceTree = "<group>"; };
+		BD0000142F5B290000000001 /* PixelCursorEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PixelCursorEditor.swift; sourceTree = "<group>"; };
 		7A5B757C0780EA0A10BF1469 /* main.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		AA1000054000000000000001 /* MousecapeQuickLook.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MousecapeQuickLook.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AB2000054000000000000001 /* MousecapeQuickLookThumbnail.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MousecapeQuickLookThumbnail.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -350,6 +356,8 @@
 			children = (
 				DEAE0DDF2F97F741004E36A7 /* EditView.swift */,
 				DE3661F42EFAAAB600D94521 /* HomeView.swift */,
+				BD0000102F5B290000000001 /* AnimatingCursorView.swift */,
+				BD0000122F5B290000000001 /* AddCursorSheet.swift */,
 				DE3661F52EFAAAB600D94521 /* MainView.swift */,
 				DE3661F72EFAAAB600D94521 /* SettingsView.swift */,
 			);
@@ -373,6 +381,7 @@
 			children = (
 				DE27927C2F61D93200CCEBD3 /* UserPreferences.swift */,
 				DEBC96022F1657A4004E6C07 /* DebugLogger.swift */,
+				BD0000142F5B290000000001 /* PixelCursorEditor.swift */,
 				DE6B14B32F0512EE00742257 /* WindowsCursorParser.swift */,
 				DE525A7D2EFE93C200A315A3 /* DirectoryLocations.swift */,
 			);
@@ -773,6 +782,9 @@
 				DE27927D2F61D93200CCEBD3 /* UserPreferences.swift in Sources */,
 				DE3662052EFAAAB600D94521 /* SettingsView.swift in Sources */,
 				DE3662072EFAAAB600D94521 /* HomeView.swift in Sources */,
+				BD0000112F5B290000000001 /* AnimatingCursorView.swift in Sources */,
+				BD0000132F5B290000000001 /* AddCursorSheet.swift in Sources */,
+				BD0000152F5B290000000001 /* PixelCursorEditor.swift in Sources */,
 				DE3662092EFAAAB600D94521 /* Cursor.swift in Sources */,
 				DE36620A2EFAAAB600D94521 /* AppEnums.swift in Sources */,
 				FAC69FDC189D636700BC829D /* MCDefs.m in Sources */,
@@ -1163,6 +1175,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				GCC_PRECOMPILE_PREFIX_HEADER = YES;
 				GCC_PREFIX_HEADER = "Mousecape/Mousecape-Prefix.pch";
+			ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				INFOPLIST_FILE = "Mousecape/Mousecape-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Mousecape;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1197,6 +1210,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				GCC_PRECOMPILE_PREFIX_HEADER = YES;
 				GCC_PREFIX_HEADER = "Mousecape/Mousecape-Prefix.pch";
+			ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				INFOPLIST_FILE = "Mousecape/Mousecape-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Mousecape;
 				LD_RUNPATH_SEARCH_PATHS = (
