@@ -71,7 +71,7 @@ final class AppState: ObservableObject {
 
     func refreshPreferences() {
         appliedIdentifier = UserPreferences.appliedCursor
-        scale = UserPreferences.cursorScale ?? Double(defaultCursorScale())
+        scale = max(UserPreferences.cursorScale ?? Double(defaultCursorScale()), 0.5)
         handedness = Handedness(boolValue: UserPreferences.handednessLeft)
         appearanceEnabled = UserPreferences.appearanceCursorsEnabled
         lightCursorStem = UserPreferences.lightCursor ?? ""
@@ -80,9 +80,10 @@ final class AppState: ObservableObject {
     }
 
     func setScale(_ value: Double) {
-        scale = value
-        _ = setCursorScale(Float(value))
-        UserPreferences.cursorScale = value
+        let clamped = max(value, 0.5)
+        scale = clamped
+        _ = setCursorScale(Float(clamped))
+        UserPreferences.cursorScale = clamped
         reapplyCurrent()
     }
 

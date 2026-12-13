@@ -22,11 +22,11 @@ float cursorScale(void) {
 float defaultCursorScale(void) {
     id rawValue = MCDefault(MCPreferencesCursorScaleKey);
     float scale = [rawValue isKindOfClass:[NSNumber class]] ? [rawValue floatValue] : 1;
-    // Valid range is [0.1, 16]; values below 1.0 shrink the cursor.
+    // Valid range is [0.5, 16]; CGS resets scales below 0.5 to 1.0.
     if (!isfinite(scale) || scale <= 0 || scale > 16)
         scale = 1;
-    else if (scale < 0.1f)
-        scale = 0.1f;
+    else if (scale < 0.5f)
+        scale = 0.5f;
     return scale;
 }
 
@@ -35,6 +35,8 @@ BOOL setCursorScale(float dbl) {
         MMLog(BOLD RED "Invalid cursor scale (must be 0 < scale <= 16)" RESET);
         return NO;
     }
+
+    if (dbl < 0.5f) dbl = 0.5f; // CGS resets sub-0.5 scales to 1.0
 
     BOOL cgsSuccess = NO;
     BOOL prefSuccess = NO;
