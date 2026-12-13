@@ -14,6 +14,8 @@ enum UserPreferences {
     static let darkCursorKey = "MCDarkCursor"
     static let appearanceCursorsEnabledKey = "MCAppearanceCursorsEnabled"
     static let launchHelperKey = "launchHelperWithApp"
+    static let baseCursorKey = "MCBaseCursor"
+    static let seededBundledThemesKey = "MCSeededBundledThemes"
 
     private static let notifiedKeys: Set<String> = [
         appliedCursorKey, lightCursorKey, darkCursorKey, appearanceCursorsEnabledKey,
@@ -89,6 +91,16 @@ enum UserPreferences {
     static var appearanceCursorsEnabled: Bool {
         get { bool(forKey: appearanceCursorsEnabledKey) }
         set { setValue(newValue, forKey: appearanceCursorsEnabledKey) }
+    }
+
+    static var baseCursor: String? {
+        get { string(forKey: baseCursorKey) }
+        set { setValue(newValue, forKey: baseCursorKey) }
+    }
+
+    static var seededBundledThemes: Bool {
+        get { bool(forKey: seededBundledThemesKey) }
+        set { setValue(newValue, forKey: seededBundledThemesKey) }
     }
 
     static var launchHelperWithApp: Bool {

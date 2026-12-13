@@ -52,6 +52,7 @@ final class AppState: ObservableObject {
     }
 
     func seedBundledThemes() {
+        guard !UserPreferences.seededBundledThemes else { return }
         guard let source = DirectoryLocations.bundledThemesDirectory,
               let files = try? FileManager.default.contentsOfDirectory(at: source, includingPropertiesForKeys: nil)
         else { return }
@@ -63,6 +64,7 @@ final class AppState: ObservableObject {
                 try? FileManager.default.copyItem(at: file, to: target)
             }
         }
+        UserPreferences.seededBundledThemes = true
     }
 
     // MARK: - Preferences
@@ -114,6 +116,7 @@ final class AppState: ObservableObject {
 
     func apply(_ cape: Cape) {
         if applyCapeAtPath(cape.fileURL.path) {
+            UserPreferences.baseCursor = cape.fileStem
             appliedIdentifier = UserPreferences.appliedCursor ?? cape.identifier
         } else {
             alertMessage = "Failed to apply \(cape.name)."
@@ -146,6 +149,8 @@ final class AppState: ObservableObject {
             resetAllCursors()
             appliedIdentifier = nil
         }
+        if cape.fileStem == lightCursorStem { setLightCursorStem("") }
+        if cape.fileStem == darkCursorStem { setDarkCursorStem("") }
         reload()
     }
 
@@ -153,6 +158,11 @@ final class AppState: ObservableObject {
         let destination = uniqueDestination(stem: cape.fileStem + " copy")
         do {
             try FileManager.default.copyItem(at: cape.fileURL, to: destination)
+            if var copy = CursorLibrary.load(url: destination) {
+                copy.identifier = (destination.lastPathComponent as NSString).deletingPathExtension
+                copy.fileURL = destination
+                try CursorLibrary.save(copy, to: destination)
+            }
         } catch {
             alertMessage = error.localizedDescription
             return
@@ -211,16 +221,17 @@ final class AppState: ObservableObject {
         }
         let destination = uniqueDestination(stem: destinationStem)
 
+        var importWarnings: [String] = []
         do {
             switch ext {
             case "cape":
                 try FileManager.default.copyItem(at: url, to: destination)
             case "cursor":
-                _ = try convertMacursorCape(at: url.path, to: destination.path)
+                importWarnings = try convertMacursorCape(at: url.path, to: destination.path).warnings
             case "cur", "ani":
-                _ = try convertWindowsCape(at: url.path, infPath: nil, to: destination.path)
+                importWarnings = try convertWindowsCape(at: url.path, infPath: nil, to: destination.path).warnings
             case "inf":
-                _ = try convertWindowsCape(at: url.path, infPath: url.path, to: destination.path)
+                importWarnings = try convertWindowsCape(at: url.path, infPath: url.path, to: destination.path).warnings
             case "svg", "png", "jpg", "jpeg", "gif", "tiff", "tif", "heic", "webp", "bmp":
                 try createCape(fromImageAt: url, identifier: destinationStem, to: destination)
             default:
@@ -228,7 +239,16 @@ final class AppState: ObservableObject {
                     alertMessage = "Unsupported file: \(url.lastPathComponent)"
                     return
                 }
-                _ = try convertWindowsCape(at: url.path, infPath: nil, to: destination.path)
+                importWarnings = try convertWindowsCape(at: url.path, infPath: nil, to: destination.path).warnings
+            }
+            // The daemon resolves "<Identifier>.cape", so the internal
+            // identifier must match the library filename stem.
+            if var imported = CursorLibrary.load(url: destination) {
+                let destinationStem = (destination.lastPathComponent as NSString).deletingPathExtension
+                if imported.identifier != destinationStem {
+                    imported.identifier = destinationStem
+                    try CursorLibrary.save(imported, to: destination)
+                }
             }
         } catch {
             alertMessage = error.localizedDescription
@@ -236,6 +256,9 @@ final class AppState: ObservableObject {
         }
         reload()
         selectedCapeID = capes.first(where: { $0.fileURL == destination })?.id
+        if !importWarnings.isEmpty {
+            alertMessage = importWarnings.joined(separator: "\n")
+        }
     }
 
     private func sanitizedIdentifierStem(_ stem: String) -> String {

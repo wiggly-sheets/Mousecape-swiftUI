@@ -128,6 +128,13 @@ class CursorState: ObservableObject {
 /// into the user's cape library on first launch. Existing files are never
 /// overwritten, so user edits and duplicates are preserved.
 func seedBundledThemesIfNeeded() {
+    let seeded = CFPreferencesCopyValue(
+        "MCSeededBundledThemes" as CFString,
+        "com.sdmj76.Mousecape" as CFString,
+        kCFPreferencesCurrentUser,
+        kCFPreferencesAnyHost
+    ) as? Bool ?? false
+    guard !seeded else { return }
     let helperURL = Bundle.main.bundleURL
     let mainAppURL = helperURL
         .deletingLastPathComponent()
@@ -140,12 +147,27 @@ func seedBundledThemesIfNeeded() {
     let capesDir = fm.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/Mousecape/capes")
     try? fm.createDirectory(at: capesDir, withIntermediateDirectories: true)
-    for src in files where src.pathExtension == "cape" {
-        let dest = capesDir.appendingPathComponent(src.lastPathComponent)
+    for src in files where src.pathExtension.lowercased() == "cape" {
+        // Name by internal Identifier: the daemon resolves "<Identifier>.cape".
+        var fileName = src.lastPathComponent
+        if let plist = NSDictionary(contentsOf: src),
+           let identifier = plist["Identifier"] as? String,
+           !identifier.isEmpty, !identifier.contains("/"), !identifier.contains(":") {
+            fileName = identifier + ".cape"
+        }
+        let dest = capesDir.appendingPathComponent(fileName)
         if !fm.fileExists(atPath: dest.path) {
             try? fm.copyItem(at: src, to: dest)
         }
     }
+    CFPreferencesSetValue(
+        "MCSeededBundledThemes" as CFString,
+        true as CFPropertyList,
+        "com.sdmj76.Mousecape" as CFString,
+        kCFPreferencesCurrentUser,
+        kCFPreferencesAnyHost
+    )
+    CFPreferencesAppSynchronize("com.sdmj76.Mousecape" as CFString)
 }
 
 struct MenuBarContentView: View {
