@@ -57,9 +57,21 @@ English | [中文](README_zh.md)
 - Quickly preview Windows format pointers and support quick preview for macOS.
 - Left-hand mode: mirror cursors horizontally for left-handed users
 - Multi-language support: English, Simplified Chinese, Traditional Chinese, Japanese, Korean, German, French
-- Separate light and dark cursors (fork addition): enable **Separate Light & Dark Cursors** in the menu-bar helper menu and pick a theme for each appearance; the applied cursor switches automatically when macOS switches appearance. Preference keys: `MCLightCursor`, `MCDarkCursor`, `MCAppearanceCursorsEnabled` in the `com.sdmj76.Mousecape` preferences domain (empty or disabled falls back to the normally applied cursor)
+- Separate light and dark cursors (fork addition): enable **Separate Light & Dark Cursors** in Settings (or in the menu-bar helper menu) and pick a theme for each appearance; the applied cursor switches automatically when macOS switches appearance. Preference keys: `MCLightCursor`, `MCDarkCursor`, `MCAppearanceCursorsEnabled` in the `com.sdmj76.Mousecape` preferences domain (empty or disabled falls back to the normally applied cursor)
 - Bundled themes (fork addition): the app ships with a collection of cursor themes that are copied into your library on first launch (existing themes are never overwritten)
-- Import other cursor formats with the bundled `mousecloak` CLI (fork addition): `mousecloak import <path> [-o output.cape] [--inf-path scheme.inf]` converts Windows `.cur` indexes / `.ani` animations (single file, folder, or Windows `.inf` scheme) and MaCursor `.cursor` themes into `.cape` files
+- Import other cursor formats (fork addition): the in-app Import button and drag-and-drop accept `.cape` files, MaCursor `.cursor` themes, and Windows `.cur`/`.ani` files, `.inf` schemes, and folders of them. The bundled `mousecloak` CLI converts the same inputs from the terminal: `mousecloak import <path> [-o output.cape] [--inf-path scheme.inf]`
+
+## Building from source (this fork)
+
+This fork no longer depends on the private `Mousecape-Core` submodule. The main app is rebuilt natively in this repository under `Mousecape/Mousecape/SwiftUI/`, sharing the original `mousecloak` apply engine from `Mousecape/mousecloak/`. A plain clone builds without any submodule step:
+
+```bash
+git clone https://github.com/wiggly-sheets/Mousecape-swiftUI.git
+cd Mousecape-swiftUI
+xcodebuild -project Mousecape/Mousecape.xcodeproj -scheme Mousecape build
+```
+
+The rebuilt editor covers applying and resetting themes, importing and converting cursor formats, editing cursor hotspots and sizes, per-appearance light/dark themes, cursor scale, and left/right handedness. It does not yet reproduce every feature of the original private app: there is currently no drag-to-place hotspot editing, animation preview, add-cursor sheet, or localization beyond the strings bundled with the original engine. The app also ships without an app icon asset; add one under `Mousecape/Mousecape/Assets.xcassets/` to brand your build.
 
 ## Download & Installation
 ### System Requirements
