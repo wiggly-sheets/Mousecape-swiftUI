@@ -330,11 +330,39 @@ func parseWindowsANI(_ data: Data) throws -> ParsedWindowsCursor {
     guard !frameImages.isEmpty, let hotspot, let size else {
         throw CursorImportError.noConvertibleCursors(".ani file has no frames")
     }
-    // shortcut: cape format stores one duration for all frames, so use the
-    // average frame rate. Upgrade if per-frame pacing ever matters.
-    let totalJiffies = rates.isEmpty ? 0 : rates.reduce(0, +)
-    let duration = totalJiffies > 0 ? Double(totalJiffies) / 60.0 / Double(frameImages.count) : 0.1
-    return ParsedWindowsCursor(frameImages: frameImages, hotSpotX: hotspot.0, hotSpotY: hotspot.1,
+    // The cape format stores one duration per cursor, so resample frames
+    // onto a shared GCD tick of the per-frame rates to keep pacing.
+    var sourceImages = frameImages
+    let frameCount = sourceImages.count
+    let totalJiffies = rates.reduce(0, +)
+    var effectiveRates: [Int]
+    if rates.count >= frameCount, rates.allSatisfy({ $0 > 0 }) {
+        effectiveRates = Array(rates.prefix(frameCount))
+    } else {
+        let average = frameCount > 0 ? totalJiffies / frameCount : 0
+        effectiveRates = Array(repeating: average > 0 ? average : 6, count: frameCount)
+    }
+    if sourceImages.count > 24 {
+        sourceImages = Array(sourceImages.prefix(24))
+        effectiveRates = Array(effectiveRates.prefix(24))
+    }
+    func gcd(_ a: Int, _ b: Int) -> Int { b == 0 ? a : gcd(b, a % b) }
+    var tick = effectiveRates.reduce(0, gcd)
+    if tick <= 0 { tick = 6 }
+    func repeats(for tickValue: Int) -> [Int] {
+        effectiveRates.map { max(1, ($0 + tickValue / 2) / tickValue) }
+    }
+    var frameRepeats = repeats(for: tick)
+    while frameRepeats.reduce(0, +) > 24 {
+        tick *= 2
+        frameRepeats = repeats(for: tick)
+    }
+    var expandedImages: [Data] = []
+    for (index, image) in sourceImages.enumerated() {
+        expandedImages.append(contentsOf: Array(repeating: image, count: frameRepeats[index]))
+    }
+    let duration = Double(tick) / 60.0
+    return ParsedWindowsCursor(frameImages: expandedImages, hotSpotX: hotspot.0, hotSpotY: hotspot.1,
                                pointsWide: size.0, pointsHigh: size.1, frameDuration: duration)
 }
 
