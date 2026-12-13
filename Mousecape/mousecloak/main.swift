@@ -22,6 +22,7 @@ struct MousecloakCLI: ParsableCommand {
             Create.self,
             Dump.self,
             Convert.self,
+            Import.self,
             Export.self,
             Scale.self,
             Listen.self
@@ -182,6 +183,46 @@ extension MousecloakCLI {
                 printSuccess("Cape successfully written to \(outputPath)")
             }
 
+            printFooter(suppressCopyright: options.suppressCopyright)
+        }
+    }
+}
+
+// MARK: - Import Command
+
+extension MousecloakCLI {
+    struct Import: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Convert a MaCursor theme (.cursor) or a Windows cursor scheme (.cur/.ani folder or .inf) to a cape. Default output is a .cape file next to the input"
+        )
+
+        @Argument(help: "Input .cursor file, .cur/.ani file, .inf scheme, or folder of .cur/.ani files")
+        var inputPath: String
+
+        @Option(name: .shortAndLong, help: "Output cape file path")
+        var output: String?
+
+        @Option(name: .long, help: "Windows .inf scheme file (when input is a folder of .cur/.ani files)")
+        var infPath: String?
+
+        @OptionGroup var options: MousecloakCLI.Options
+
+        func run() throws {
+            printHeader(suppressCopyright: options.suppressCopyright)
+            let lower = inputPath.lowercased()
+            let out = output ?? (inputPath as NSString).deletingPathExtension + ".cape"
+            do {
+                let result: CursorImportResult
+                if lower.hasSuffix(".cursor") {
+                    result = try convertMacursorCape(at: inputPath, to: out)
+                } else {
+                    result = try convertWindowsCape(at: inputPath, infPath: infPath, to: out)
+                }
+                for warning in result.warnings { printError(warning) }
+                printSuccess("Cape successfully written to \(result.outputPath)")
+            } catch {
+                printError(error.localizedDescription)
+            }
             printFooter(suppressCopyright: options.suppressCopyright)
         }
     }
