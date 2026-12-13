@@ -27,8 +27,8 @@ struct SettingsView: View {
                                 get: { state.scale },
                                 set: { state.setScale($0) }
                             ),
-                            in: 0.25...4,
-                            step: 0.25
+                            in: 0.1...4,
+                            step: 0.05
                         )
                         Text(state.scale, format: .number.precision(.fractionLength(2)))
                             .monospacedDigit()

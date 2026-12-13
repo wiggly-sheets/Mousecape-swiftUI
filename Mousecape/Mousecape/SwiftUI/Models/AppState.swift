@@ -117,6 +117,13 @@ final class AppState: ObservableObject {
     func apply(_ cape: Cape) {
         if applyCapeAtPath(cape.fileURL.path) {
             UserPreferences.baseCursor = cape.fileStem
+            if appearanceEnabled {
+                if NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua {
+                    setDarkCursorStem(cape.fileStem)
+                } else {
+                    setLightCursorStem(cape.fileStem)
+                }
+            }
             appliedIdentifier = UserPreferences.appliedCursor ?? cape.identifier
         } else {
             alertMessage = "Failed to apply \(cape.name)."
