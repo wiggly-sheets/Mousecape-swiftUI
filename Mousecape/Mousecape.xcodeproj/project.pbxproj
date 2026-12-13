@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		BD0000022F5B290000000001 /* BundledThemes in Resources */ = {isa = PBXBuildFile; fileRef = BD0000012F5B290000000001 /* BundledThemes */; };
+		BD0000042F5B290000000001 /* CursorImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0000032F5B290000000001 /* CursorImport.swift */; };
 		1B57EC46401E4928B48C5E89 /* ArgumentParser in Frameworks */ = {isa = PBXBuildFile; productRef = 86D2A987242A45FBB21AE949 /* ArgumentParser */; };
 		9CB312EE7052700D9F29C682 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5B757C0780EA0A10BF1469 /* main.swift */; };
 		AA1000014000000000000001 /* MousecapeQuickLook.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA1000054000000000000001 /* MousecapeQuickLook.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -166,6 +168,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		BD0000012F5B290000000001 /* BundledThemes */ = {isa = PBXFileReference; lastKnownFileType = folder; path = BundledThemes; sourceTree = "<group>"; };
+		BD0000032F5B290000000001 /* CursorImport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CursorImport.swift; sourceTree = "<group>"; };
 		7A5B757C0780EA0A10BF1469 /* main.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		AA1000054000000000000001 /* MousecapeQuickLook.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MousecapeQuickLook.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AB2000054000000000000001 /* MousecapeQuickLookThumbnail.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MousecapeQuickLookThumbnail.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -429,6 +433,7 @@
 		FAC69F58189D603C00BC829D = {
 			isa = PBXGroup;
 			children = (
+				BD0000012F5B290000000001 /* BundledThemes */,
 				FAC69F6A189D603C00BC829D /* Mousecape */,
 				FAC69FAF189D608900BC829D /* mousecloak */,
 				DE2E172B2F5B290000055E78 /* MousecapeHelper */,
@@ -531,6 +536,7 @@
 				FABA44D221D9D7D0009B10D9 /* NSBitmapImageRep+ColorSpace.h */,
 				FABA44D321D9D7D0009B10D9 /* NSBitmapImageRep+ColorSpace.m */,
 				7A5B757C0780EA0A10BF1469 /* main.swift */,
+				BD0000032F5B290000000001 /* CursorImport.swift */,
 				CF122E4B298E5744EE9F0578 /* mousecloak-Bridging-Header.h */,
 			);
 			path = mousecloak;
@@ -769,6 +775,7 @@
 		FAC69F5F189D603C00BC829D /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
+				BD0000022F5B290000000001 /* BundledThemes in Resources */,
 				FAC69F7D189D603C00BC829D /* Assets.xcassets in Resources */,
 				DE53D4032F3B398800011C1F /* Localizable.xcstrings in Resources */,
 				DE2C56182F6F075C00DCFED7 /* AppIcon.icon in Resources */,
@@ -863,6 +870,7 @@
 				FA8FF774189D67B100750E51 /* create.m in Sources */,
 				FABA44D421D9D7D0009B10D9 /* NSBitmapImageRep+ColorSpace.m in Sources */,
 				9CB312EE7052700D9F29C682 /* main.swift in Sources */,
+				BD0000042F5B290000000001 /* CursorImport.swift in Sources */,
 			);
 		};
 /* End PBXSourcesBuildPhase section */
