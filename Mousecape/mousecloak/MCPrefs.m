@@ -12,6 +12,9 @@
 NSString *MCPreferencesAppliedCursorKey          = @"MCAppliedCursor";
 NSString *MCPreferencesCursorScaleKey            = @"MCCursorScale";
 NSString *MCPreferencesHandednessKey             = @"MCHandedness";
+NSString *MCPreferencesLightCursorKey            = @"MCLightCursor";
+NSString *MCPreferencesDarkCursorKey             = @"MCDarkCursor";
+NSString *MCPreferencesAppearanceCursorsEnabledKey = @"MCAppearanceCursorsEnabled";
 
 id MCDefaultFor(NSString *key, NSString *user, NSString *host) {
     NSString *value = (__bridge_transfer NSString *)CFPreferencesCopyValue((__bridge CFStringRef)key, (__bridge CFStringRef)kMCDomain, (__bridge CFStringRef)user, (__bridge CFStringRef)host);
@@ -50,7 +53,10 @@ void MCSetDefaultFor(id value, NSString *key, NSString *user, NSString *host) {
     //    CFPreferencesSynchronize((CFStringRef)kMCDomain, (CFStringRef)user, (CFStringRef)host);
 
     // Post Darwin notification to notify Helper about preference change
-    if ([key isEqualToString:MCPreferencesAppliedCursorKey]) {
+    if ([key isEqualToString:MCPreferencesAppliedCursorKey] ||
+        [key isEqualToString:MCPreferencesLightCursorKey] ||
+        [key isEqualToString:MCPreferencesDarkCursorKey] ||
+        [key isEqualToString:MCPreferencesAppearanceCursorsEnabledKey]) {
         CFNotificationCenterPostNotification(
             CFNotificationCenterGetDarwinNotifyCenter(),
             CFSTR("com.sdmj76.Mousecape.preferencesChanged"),

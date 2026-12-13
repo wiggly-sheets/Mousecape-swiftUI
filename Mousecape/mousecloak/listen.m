@@ -15,6 +15,58 @@
 #import <Cocoa/Cocoa.h>
 #import "scale.h"
 
+// Returns the cape identifier that should be applied right now.
+// When per-appearance cursors are enabled, the identifier configured for the
+// current system appearance (light/dark) wins; otherwise (or when that slot
+// is empty) the regular applied cursor is used.
+static NSString *MCPreferredAppliedIdentifier(void) {
+    NSString *ident = MCDefault(MCPreferencesAppliedCursorKey);
+    if (MCFlag(MCPreferencesAppearanceCursorsEnabledKey)) {
+        NSString *style = (__bridge_transfer NSString *)CFPreferencesCopyValue(
+            CFSTR("AppleInterfaceStyle"), kCFPreferencesAnyApplication,
+            kCFPreferencesCurrentUser, kCFPreferencesAnyHost);
+        NSString *appearanceIdent = [style isEqualToString:@"Dark"]
+            ? MCDefault(MCPreferencesDarkCursorKey)
+            : MCDefault(MCPreferencesLightCursorKey);
+        if (appearanceIdent.length > 0) {
+            ident = appearanceIdent;
+        }
+    }
+    return ident;
+}
+
+static void reapplyCurrentUserCape(void) {
+    NSString *capePath = appliedCapePathForUser(NSUserName());
+    MMLog("Appearance/preferences changed; cape path: %s", capePath ? capePath.UTF8String : "(none)");
+    if (capePath) {
+        BOOL success = applyCapeAtPathReapply(capePath);
+        MMLog("Reapply result: %s", success ? "SUCCESS" : "FAILED");
+    }
+    setCursorScale(defaultCursorScale());
+}
+
+static void MCPrefsChangedCallback(CFNotificationCenterRef center, void *observer,
+                                   CFStringRef name, const void *object, CFDictionaryRef userInfo) {
+    reapplyCurrentUserCape();
+}
+
+static void observeAppearanceAndPreferences(void) {
+    // Reapply when the user switches between light and dark appearance.
+    [[NSDistributedNotificationCenter defaultCenter] addObserverForName:@"AppleInterfaceThemeChangedNotification"
+                                                             object:nil
+                                                              queue:[NSOperationQueue mainQueue]
+                                                         usingBlock:^(NSNotification *note) {
+        reapplyCurrentUserCape();
+    }];
+    // Reapply when the light/dark cursor preferences change.
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),
+                                    NULL,
+                                    MCPrefsChangedCallback,
+                                    CFSTR("com.sdmj76.Mousecape.preferencesChanged"),
+                                    NULL,
+                                    CFNotificationSuspensionBehaviorDeliverImmediately);
+}
+
 NSString *appliedCapePathForUser(NSString *user) {
     // Validate user - must not be empty or contain path separators
     if (!user || user.length == 0 || [user containsString:@"/"] || [user containsString:@".."]) {
@@ -28,7 +80,7 @@ NSString *appliedCapePathForUser(NSString *user) {
         return nil;
     }
 
-    NSString *ident = MCDefault(@"MCAppliedCursor");
+    NSString *ident = MCPreferredAppliedIdentifier();
 
     // Validate identifier - remove any path traversal attempts
     if (ident && ([ident containsString:@"/"] || [ident containsString:@".."])) {
@@ -165,6 +217,7 @@ void listener(void) {
     assert(success);
 
     NSApplicationLoad();
+    observeAppearanceAndPreferences();
     CGDisplayRegisterReconfigurationCallback(reconfigurationCallback, NULL);
     MMLog(BOLD CYAN "Listening for Display changes" RESET);
 
@@ -225,6 +278,7 @@ void startSessionMonitor(void) {
     Boolean success = SCDynamicStoreSetNotificationKeys(store, keys, NULL);
     assert(success);
 
+    observeAppearanceAndPreferences();
     CGDisplayRegisterReconfigurationCallback(reconfigurationCallback, NULL);
     MMLog(BOLD CYAN "Listening for Display changes" RESET);
 
