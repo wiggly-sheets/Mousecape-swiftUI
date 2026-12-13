@@ -205,12 +205,19 @@ extension MousecloakCLI {
         @Option(name: .long, help: "Windows .inf scheme file (when input is a folder of .cur/.ani files)")
         var infPath: String?
 
+        @Flag(name: .shortAndLong, help: "Overwrite an existing output cape file")
+        var force: Bool = false
+
         @OptionGroup var options: MousecloakCLI.Options
 
         func run() throws {
             printHeader(suppressCopyright: options.suppressCopyright)
             let lower = inputPath.lowercased()
             let out = output ?? (inputPath as NSString).deletingPathExtension + ".cape"
+            if !force, FileManager.default.fileExists(atPath: out) {
+                printError("Output file already exists: \(out) (use --force to overwrite)")
+                throw ExitCode(1)
+            }
             do {
                 let result: CursorImportResult
                 if lower.hasSuffix(".cursor") {
@@ -222,6 +229,7 @@ extension MousecloakCLI {
                 printSuccess("Cape successfully written to \(result.outputPath)")
             } catch {
                 printError(error.localizedDescription)
+                throw ExitCode(1)
             }
             printFooter(suppressCopyright: options.suppressCopyright)
         }

@@ -13,6 +13,7 @@
 
 import Foundation
 import AppKit
+import ImageIO
 
 enum CursorImportError: LocalizedError {
     case unreadableFile(String)
@@ -36,6 +37,16 @@ struct CursorImportResult {
     var warnings: [String]
 }
 
+/// Reads a cursor file with a size cap, rejecting directories and special files.
+func loadCursorFileData(_ path: String) throws -> Data {
+    let attributes = try FileManager.default.attributesOfItem(atPath: path)
+    guard (attributes[.type] as? FileAttributeType) == .typeRegular,
+          let size = attributes[.size] as? NSNumber, size.intValue <= 256 * 1024 * 1024 else {
+        throw CursorImportError.unreadableFile(path)
+    }
+    return try Data(contentsOf: URL(fileURLWithPath: path))
+}
+
 // MARK: - MaCursor (.cursor) conversion
 
 /// Converts a MaCursor theme file (.cursor plist) into a .cape file.
@@ -44,7 +55,7 @@ struct CursorImportResult {
 /// MaCursor keys (Creator/ThemeName/ThemeVersion) to cape keys
 /// (Author/CapeName/CapeVersion) and adds the cape version fields.
 func convertMacursorCape(at inputPath: String, to outputPath: String) throws -> CursorImportResult {
-    let data = try Data(contentsOf: URL(fileURLWithPath: inputPath))
+    let data = try loadCursorFileData(inputPath)
     let plistObject = try PropertyListSerialization.propertyList(from: data, options: [], format: nil)
     guard let theme = plistObject as? [String: Any], let cursors = theme["Cursors"] as? [String: Any] else {
         throw CursorImportError.invalidMacursorTheme("missing Cursors dictionary")
@@ -77,7 +88,7 @@ func convertMacursorCape(at inputPath: String, to outputPath: String) throws -> 
         "Identifier": theme["Identifier"] as? String ?? stem,
         "CapeName": theme["ThemeName"] as? String ?? stem,
         "Author": theme["Creator"] as? String ?? "Unknown",
-        "CapeVersion": (theme["ThemeVersion"] as? NSNumber)?.doubleValue ?? 1.0,
+        "CapeVersion": (theme["ThemeVersion"] as? NSNumber)?.doubleValue ?? (theme["ThemeVersion"] as? String).flatMap { Double($0) } ?? 1.0,
         "HiDPI": (theme["HiDPI"] as? NSNumber)?.boolValue ?? false,
     ]
 
@@ -86,8 +97,11 @@ func convertMacursorCape(at inputPath: String, to outputPath: String) throws -> 
     for (source, derived) in [("com.apple.coregraphics.Arrow", "com.apple.coregraphics.ArrowS"),
                                ("com.apple.coregraphics.IBeam", "com.apple.coregraphics.IBeamS")] {
         if convertedCursors[derived] == nil, var cursor = convertedCursors[source] as? [String: Any] {
-            cursor["PointsWide"] = ((cursor["PointsWide"] as? NSNumber)?.doubleValue ?? 0) * 2
-            cursor["PointsHigh"] = ((cursor["PointsHigh"] as? NSNumber)?.doubleValue ?? 0) * 2
+            let wide = (cursor["PointsWide"] as? NSNumber)?.doubleValue ?? 0
+            let high = (cursor["PointsHigh"] as? NSNumber)?.doubleValue ?? 0
+            guard wide > 0, high > 0 else { continue }
+            cursor["PointsWide"] = wide * 2
+            cursor["PointsHigh"] = high * 2
             convertedCursors[derived] = cursor
             cape["Cursors"] = convertedCursors
             warnings.append("Synthesized \(derived) from \(source)")
@@ -95,7 +109,7 @@ func convertMacursorCape(at inputPath: String, to outputPath: String) throws -> 
     }
 
     let outData = try PropertyListSerialization.data(fromPropertyList: cape, format: .binary, options: 0)
-    try outData.write(to: URL(fileURLWithPath: outputPath))
+    try outData.write(to: URL(fileURLWithPath: outputPath), options: [.atomic])
     return CursorImportResult(outputPath: outputPath, warnings: warnings)
 }
 
@@ -170,40 +184,42 @@ func le32(_ data: Data, _ offset: Int) -> Int {
 /// Parses a single-frame .cur file. Chooses the largest PNG entry when
 /// present, otherwise decodes the largest BMP/DIB entry.
 func parseWindowsCUR(_ data: Data) throws -> ParsedWindowsCursor {
-    guard data.count >= 6, le16(data, 0) == 0, le16(data, 2) == 2 else {
-        throw CursorImportError.noConvertibleCursors("not a .cur file")
-    }
     let count = le16(data, 4)
-    struct Entry { var width: Int; var height: Int; var hotX: Int; var hotY: Int; var size: Int; var offset: Int }
+    guard count > 0 else { throw CursorImportError.noConvertibleCursors("empty CUR") }
+    struct Entry { var width: Int; var height: Int; var hotX: Double; var hotY: Double; var size: Int; var offset: Int }
     var entries: [Entry] = []
-    var pngEntry: Entry?
-    for i in 0..<count {
-        let base = 6 + i * 16
+    for index in 0..<count {
+        let base = 6 + index * 16
         guard base + 16 <= data.count else { break }
-        let w = data[base] == 0 ? 256 : Int(data[base])
-        let h = data[base + 1] == 0 ? 256 : Int(data[base + 1])
-        let entry = Entry(width: w, height: h, hotX: le16(data, base + 4), hotY: le16(data, base + 6),
-                          size: le32(data, base + 8), offset: le32(data, base + 12))
+        func byteOr256(_ at: Int) -> Int { let b = data[at]; return b == 0 ? 256 : Int(b) }
+        let entry = Entry(
+            width: byteOr256(base), height: byteOr256(base + 1),
+            hotX: Double(le16(data, base + 4)), hotY: Double(le16(data, base + 6)),
+            size: le32(data, base + 8), offset: le32(data, base + 12))
+        guard entry.size > 0, entry.offset >= 0, entry.offset + entry.size <= data.count else { continue }
         entries.append(entry)
-        let start = entry.offset
-        if start + 4 <= data.count, data[start] == 0x89, data[start + 1] == 0x50, data[start + 2] == 0x4E, data[start + 3] == 0x47 {
-            if pngEntry == nil || w * h > pngEntry!.width * pngEntry!.height { pngEntry = entry }
+    }
+    guard !entries.isEmpty else { throw CursorImportError.noConvertibleCursors("no valid CUR entries") }
+    func entryData(_ entry: Entry) -> Data { data.subdata(in: entry.offset..<(entry.offset + entry.size)) }
+    func isPNG(_ entry: Entry) -> Bool {
+        entry.size >= 8 && data[entry.offset..<entry.offset + 8].elementsEqual([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+    }
+    // Prefer the largest decodable PNG entry, then BMP/DIB entries largest first.
+    for entry in entries.filter(isPNG).sorted(by: { $0.width * $0.height > $1.width * $1.height }) {
+        let pngData = entryData(entry)
+        guard let source = CGImageSourceCreateWithData(pngData as CFData, nil),
+              CGImageSourceGetCount(source) > 0,
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { continue }
+        return ParsedWindowsCursor(frameImages: [pngData], hotSpotX: entry.hotX, hotSpotY: entry.hotY,
+            pointsWide: Double(image.width), pointsHigh: Double(image.height), frameDuration: 0)
+    }
+    for entry in entries.sorted(by: { $0.width * $0.height > $1.width * $1.height }) {
+        if let pngData = try? decodeWindowsDIBToPNG(entryData(entry)) {
+            return ParsedWindowsCursor(frameImages: [pngData], hotSpotX: entry.hotX, hotSpotY: entry.hotY,
+                pointsWide: Double(entry.width), pointsHigh: Double(entry.height), frameDuration: 0)
         }
     }
-    guard !entries.isEmpty else {
-        throw CursorImportError.noConvertibleCursors(".cur file has no entries")
-    }
-
-    if let png = pngEntry {
-        let slice = data.subdata(in: png.offset..<png.offset + png.size)
-        return ParsedWindowsCursor(frameImages: [slice], hotSpotX: Double(png.hotX), hotSpotY: Double(png.hotY),
-                                   pointsWide: Double(png.width), pointsHigh: Double(png.height), frameDuration: 0)
-    }
-    let entry = entries.max(by: { $0.width * $0.height < $1.width * $1.height })!
-    let imageData = data.subdata(in: entry.offset..<entry.offset + entry.size)
-    let png = try decodeWindowsDIBToPNG(imageData)
-    return ParsedWindowsCursor(frameImages: [png], hotSpotX: Double(entry.hotX), hotSpotY: Double(entry.hotY),
-                               pointsWide: Double(entry.width), pointsHigh: Double(entry.height), frameDuration: 0)
+    throw CursorImportError.noConvertibleCursors("no decodable CUR image entry")
 }
 
 /// Decodes a BMP/DIB cursor image (XOR mask plus AND transparency mask)
@@ -212,15 +228,19 @@ func decodeWindowsDIBToPNG(_ data: Data) throws -> Data {
     guard data.count >= 40 else { throw CursorImportError.noConvertibleCursors("DIB image too small") }
     let headerSize = le32(data, 0)
     let width = le32(data, 4)
-    let height = le32(data, 8) / 2 // Stored height covers XOR + AND masks
+    let signedHeight = Int32(bitPattern: UInt32(truncatingIfNeeded: le32(data, 8)))
+    let height = abs(Int(signedHeight)) / 2 // Stored height covers XOR + AND masks
     let bpp = le16(data, 14)
     let compression = le32(data, 16)
-    guard headerSize >= 40, width > 0, height > 0, compression == 0, bpp == 24 || bpp == 32 else {
+    guard headerSize >= 40, width > 0, width <= 4096, height > 0, height <= 4096, compression == 0, bpp == 24 || bpp == 32 else {
         throw CursorImportError.noConvertibleCursors("unsupported DIB format (bpp \(bpp))")
     }
     let bytesPerPixel = bpp / 8
     let xorRowStride = ((width * bytesPerPixel + 3) / 4) * 4
     let xorStart = headerSize + (bpp <= 8 ? ((1 << bpp) * 4) : 0)
+    guard xorStart >= 0, xorStart + xorRowStride * height <= data.count else {
+        throw CursorImportError.noConvertibleCursors("truncated DIB pixel data")
+    }
     let andStart = xorStart + xorRowStride * height
     let andRowStride = ((width + 31) / 32) * 4
 
@@ -251,14 +271,14 @@ func decodeWindowsDIBToPNG(_ data: Data) throws -> Data {
     guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height,
                                      bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
                                      colorSpaceName: NSColorSpaceName.deviceRGB, bytesPerRow: width * 4, bitsPerPixel: 32),
-          let png = rep.representation(using: .png, properties: [:]) else {
+          let plane = rep.bitmapData else {
         throw CursorImportError.noConvertibleCursors("failed to encode decoded cursor image")
     }
-    // NSBitmapImageRep created from raw planes needs its bitmap data filled.
-    if let plane = rep.bitmapData {
-        plane.update(from: pixels.withUnsafeBytes { $0.baseAddress!.assumingMemoryBound(to: UInt8.self) }, count: pixels.count)
+    plane.update(from: pixels.withUnsafeBytes { $0.baseAddress!.assumingMemoryBound(to: UInt8.self) }, count: pixels.count)
+    guard let png = rep.representation(using: .png, properties: [:]) else {
+        throw CursorImportError.noConvertibleCursors("failed to encode decoded cursor image")
     }
-    return rep.representation(using: .png, properties: [:]) ?? png
+    return png
 }
 
 /// Parses an animated .ani file (RIFF/ACUR) into frames.
@@ -280,7 +300,8 @@ func parseWindowsANI(_ data: Data) throws -> ParsedWindowsCursor {
         let bodyEnd = min(bodyStart + chunkSize, data.count)
         switch chunkID {
         case "rate":
-            rates = (0..<chunkSize / 4).map { le32(data, bodyStart + $0 * 4) }
+            let rateCount = min(chunkSize / 4, (bodyEnd - bodyStart) / 4)
+            rates = (0..<rateCount).map { le32(data, bodyStart + $0 * 4) }
         case "fram", "LIST":
             // Frames live in a bare "fram" chunk or a LIST chunk whose
             // type is "fram" (the usual ACON layout).
@@ -289,13 +310,15 @@ func parseWindowsANI(_ data: Data) throws -> ParsedWindowsCursor {
             }
             var inner = chunkID == "LIST" ? bodyStart + 4 : bodyStart
             while inner + 8 <= bodyEnd {
+                if frameImages.count >= 100 { break }
                 let innerID = fourCC(inner)
                 let innerSize = le32(data, inner + 4)
                 if innerID == "icon" {
                     let iconData = data.subdata(in: inner + 8..<min(inner + 8 + innerSize, data.count))
-                    let frame = try parseWindowsCUR(iconData)
-                    frameImages.append(frame.frameImages[0])
-                    if hotspot == nil { hotspot = (frame.hotSpotX, frame.hotSpotY); size = (frame.pointsWide, frame.pointsHigh) }
+                    if let frame = try? parseWindowsCUR(iconData), let firstFrame = frame.frameImages.first {
+                        frameImages.append(firstFrame)
+                        if hotspot == nil { hotspot = (frame.hotSpotX, frame.hotSpotY); size = (frame.pointsWide, frame.pointsHigh) }
+                    }
                 }
                 inner += 8 + innerSize + (innerSize % 2)
             }
@@ -318,14 +341,16 @@ func parseWindowsANI(_ data: Data) throws -> ParsedWindowsCursor {
 /// Parses the [Scheme.Cur] section of a Windows .inf scheme file.
 /// Returns role name -> file name (last path component).
 func parseWindowsINF(at path: String) -> [String: String] {
-    let text: String
-    if let utf8 = try? String(contentsOfFile: path, encoding: .utf8) {
-        text = utf8
-    } else if let legacy = try? String(contentsOfFile: path, encoding: .windowsCP1252) {
-        text = legacy
-    } else {
-        return [:]
+    guard let fileData = try? loadCursorFileData(path) else { return [:] }
+    var decoded: String?
+    if fileData.starts(with: [0xFF, 0xFE]) || fileData.starts(with: [0xFE, 0xFF]) {
+        decoded = String(data: fileData, encoding: .utf16)
     }
+    if decoded == nil { decoded = String(data: fileData, encoding: .utf8) }
+    if decoded == nil { decoded = String(data: fileData, encoding: .utf16) }
+    if decoded == nil { decoded = String(data: fileData, encoding: .windowsCP1252) }
+    guard var text = decoded else { return [:] }
+    if text.hasPrefix("\u{FEFF}") { text.removeFirst() }
     var result: [String: String] = [:]
     var inScheme = false
     for rawLine in text.components(separatedBy: .newlines) {
@@ -392,7 +417,7 @@ func convertWindowsCape(at inputPath: String, infPath: String?, to outputPath: S
         // and Person all map to Arrow). Prefer the canonical role.
         let preferred = ["normal", "arrow", "default"].contains(entry.role.lowercased())
         if cursors[identifier] != nil && !preferred { continue }
-        guard let data = try? Data(contentsOf: URL(fileURLWithPath: entry.path)) else {
+        guard let data = try? loadCursorFileData(entry.path) else {
             warnings.append("Skipped \(stem): could not read file")
             continue
         }
@@ -428,6 +453,6 @@ func convertWindowsCape(at inputPath: String, infPath: String?, to outputPath: S
         "HiDPI": false,
     ]
     let outData = try PropertyListSerialization.data(fromPropertyList: cape, format: .binary, options: 0)
-    try outData.write(to: URL(fileURLWithPath: outputPath))
+    try outData.write(to: URL(fileURLWithPath: outputPath), options: [.atomic])
     return CursorImportResult(outputPath: outputPath, warnings: warnings)
 }
