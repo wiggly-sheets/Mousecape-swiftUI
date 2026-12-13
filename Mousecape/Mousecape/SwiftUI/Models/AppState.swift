@@ -1,0 +1,266 @@
+import AppKit
+import Combine
+import Foundation
+import UniformTypeIdentifiers
+
+@MainActor
+final class AppState: ObservableObject {
+    @Published private(set) var capes: [Cape] = []
+    @Published var selectedCapeID: String?
+    @Published var appliedIdentifier: String?
+    @Published var searchText = ""
+    @Published var alertMessage: String?
+
+    @Published private(set) var scale: Double = 1
+    @Published private(set) var handedness: Handedness = .right
+    @Published var appearanceEnabled = false
+    @Published var lightCursorStem = ""
+    @Published var darkCursorStem = ""
+    @Published var launchHelperWithApp = true
+
+    init() {
+        DirectoryLocations.ensureCapesDirectory()
+        seedBundledThemes()
+        reload()
+        refreshPreferences()
+    }
+
+    // MARK: - Library
+
+    var filteredCapes: [Cape] {
+        guard !searchText.isEmpty else { return capes }
+        return capes.filter {
+            $0.name.localizedCaseInsensitiveContains(searchText)
+                || $0.author.localizedCaseInsensitiveContains(searchText)
+                || $0.identifier.localizedCaseInsensitiveContains(searchText)
+        }
+    }
+
+    var selectedCape: Cape? {
+        capes.first(where: { $0.id == selectedCapeID })
+    }
+
+    func reload() {
+        DirectoryLocations.ensureCapesDirectory()
+        capes = CursorLibrary.scan(directory: DirectoryLocations.capesDirectory)
+        if let selectedCapeID, capes.contains(where: { $0.id == selectedCapeID }) {
+            // keep selection
+        } else {
+            selectedCapeID = capes.first?.id
+        }
+        appliedIdentifier = UserPreferences.appliedCursor
+    }
+
+    func seedBundledThemes() {
+        guard let source = DirectoryLocations.bundledThemesDirectory,
+              let files = try? FileManager.default.contentsOfDirectory(at: source, includingPropertiesForKeys: nil)
+        else { return }
+        let destination = DirectoryLocations.capesDirectory
+        try? FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        for file in files where file.pathExtension.lowercased() == "cape" {
+            let target = destination.appendingPathComponent(libraryFileName(for: file))
+            if !FileManager.default.fileExists(atPath: target.path) {
+                try? FileManager.default.copyItem(at: file, to: target)
+            }
+        }
+    }
+
+    // MARK: - Preferences
+
+    func refreshPreferences() {
+        appliedIdentifier = UserPreferences.appliedCursor
+        scale = UserPreferences.cursorScale ?? Double(defaultCursorScale())
+        handedness = Handedness(boolValue: UserPreferences.handednessLeft)
+        appearanceEnabled = UserPreferences.appearanceCursorsEnabled
+        lightCursorStem = UserPreferences.lightCursor ?? ""
+        darkCursorStem = UserPreferences.darkCursor ?? ""
+        launchHelperWithApp = UserPreferences.launchHelperWithApp
+    }
+
+    func setScale(_ value: Double) {
+        scale = value
+        _ = setCursorScale(Float(value))
+        UserPreferences.cursorScale = value
+        reapplyCurrent()
+    }
+
+    func setHandedness(_ value: Handedness) {
+        handedness = value
+        UserPreferences.handednessLeft = value.boolValue
+        reapplyCurrent()
+    }
+
+    func setAppearanceEnabled(_ value: Bool) {
+        appearanceEnabled = value
+        UserPreferences.appearanceCursorsEnabled = value
+    }
+
+    func setLightCursorStem(_ value: String) {
+        lightCursorStem = value
+        UserPreferences.lightCursor = value.isEmpty ? nil : value
+    }
+
+    func setDarkCursorStem(_ value: String) {
+        darkCursorStem = value
+        UserPreferences.darkCursor = value.isEmpty ? nil : value
+    }
+
+    func setLaunchHelper(_ value: Bool) {
+        launchHelperWithApp = value
+        UserPreferences.launchHelperWithApp = value
+    }
+
+    // MARK: - Apply / reset
+
+    func apply(_ cape: Cape) {
+        if applyCapeAtPath(cape.fileURL.path) {
+            appliedIdentifier = UserPreferences.appliedCursor ?? cape.identifier
+        } else {
+            alertMessage = "Failed to apply \(cape.name)."
+        }
+    }
+
+    func reset() {
+        resetAllCursors()
+        appliedIdentifier = nil
+    }
+
+    func reapplyCurrent() {
+        guard let appliedIdentifier,
+              let cape = capes.first(where: { $0.identifier == appliedIdentifier })
+        else { return }
+        _ = applyCapeAtPathReapply(cape.fileURL.path)
+    }
+
+    // MARK: - File operations
+
+    func delete(_ cape: Cape) {
+        let wasApplied = cape.identifier == appliedIdentifier
+        do {
+            try FileManager.default.removeItem(at: cape.fileURL)
+        } catch {
+            alertMessage = error.localizedDescription
+            return
+        }
+        if wasApplied {
+            resetAllCursors()
+            appliedIdentifier = nil
+        }
+        reload()
+    }
+
+    func duplicate(_ cape: Cape) {
+        let destination = uniqueDestination(stem: cape.fileStem + " copy")
+        do {
+            try FileManager.default.copyItem(at: cape.fileURL, to: destination)
+        } catch {
+            alertMessage = error.localizedDescription
+            return
+        }
+        reload()
+        selectedCapeID = destination.path
+    }
+
+    func export(_ cape: Cape) {
+        let panel = NSSavePanel()
+        panel.title = "Export Cape"
+        panel.nameFieldStringValue = cape.fileURL.lastPathComponent
+        panel.allowedContentTypes = [UTType(filenameExtension: "cape") ?? .data]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            if FileManager.default.fileExists(atPath: url.path) {
+                try FileManager.default.removeItem(at: url)
+            }
+            try FileManager.default.copyItem(at: cape.fileURL, to: url)
+        } catch {
+            alertMessage = error.localizedDescription
+        }
+    }
+
+    func importPanel() {
+        let panel = NSOpenPanel()
+        panel.title = "Import Cursors"
+        panel.prompt = "Import"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = ["cape", "cur", "ani", "inf", "cursor"]
+            .map { UTType(filenameExtension: $0) ?? .data }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        handleOpen(url)
+    }
+
+    func handleOpen(_ url: URL) {
+        DirectoryLocations.ensureCapesDirectory()
+        let ext = url.pathExtension.lowercased()
+        let isDirectory = (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory ?? false
+        let stem: String
+        if isDirectory {
+            stem = url.lastPathComponent
+        } else {
+            stem = (url.lastPathComponent as NSString).deletingPathExtension
+        }
+        let destinationStem = ext == "cape" ? libraryStem(for: url, fallback: stem) : stem
+        let destination = uniqueDestination(stem: destinationStem)
+
+        do {
+            switch ext {
+            case "cape":
+                try FileManager.default.copyItem(at: url, to: destination)
+            case "cursor":
+                _ = try convertMacursorCape(at: url.path, to: destination.path)
+            case "cur", "ani":
+                _ = try convertWindowsCape(at: url.path, infPath: nil, to: destination.path)
+            case "inf":
+                _ = try convertWindowsCape(at: url.path, infPath: url.path, to: destination.path)
+            default:
+                guard isDirectory else {
+                    alertMessage = "Unsupported file: \(url.lastPathComponent)"
+                    return
+                }
+                _ = try convertWindowsCape(at: url.path, infPath: nil, to: destination.path)
+            }
+        } catch {
+            alertMessage = error.localizedDescription
+            return
+        }
+        reload()
+        selectedCapeID = capes.first(where: { $0.fileURL == destination })?.id
+    }
+
+    func revealLibraryInFinder() {
+        NSWorkspace.shared.open(DirectoryLocations.capesDirectory)
+    }
+
+    /// The login daemon resolves the applied cape as "<Identifier>.cape"
+    /// (listen.m), so library files are named by their internal identifier
+    /// whenever it is a safe filename.
+    private func libraryStem(for url: URL, fallback: String) -> String {
+        guard let cape = CursorLibrary.load(url: url) else { return fallback }
+        return libraryStem(forIdentifier: cape.identifier, fallback: fallback)
+    }
+
+    private func libraryFileName(for url: URL) -> String {
+        let stem = (url.lastPathComponent as NSString).deletingPathExtension
+        return libraryStem(for: url, fallback: stem) + ".cape"
+    }
+
+    private func libraryStem(forIdentifier identifier: String, fallback: String) -> String {
+        let candidate = identifier.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !candidate.isEmpty, !candidate.contains("/"), !candidate.contains(":") else {
+            return fallback
+        }
+        return candidate
+    }
+
+    private func uniqueDestination(stem: String) -> URL {
+        let directory = DirectoryLocations.capesDirectory
+        var candidate = directory.appendingPathComponent(stem + ".cape")
+        var counter = 2
+        while FileManager.default.fileExists(atPath: candidate.path) {
+            candidate = directory.appendingPathComponent("\(stem) \(counter).cape")
+            counter += 1
+        }
+        return candidate
+    }
+}

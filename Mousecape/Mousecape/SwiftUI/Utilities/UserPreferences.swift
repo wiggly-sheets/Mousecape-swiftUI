@@ -1,0 +1,98 @@
+import Foundation
+
+/// Direct CFPreferences access to the shared com.sdmj76.Mousecape domain.
+/// Keys and Darwin notification mirror mousecloak/MCPrefs.m so the helper
+/// and the login daemon observe changes made by this app.
+enum UserPreferences {
+    static let domain = "com.sdmj76.Mousecape"
+    static let preferencesChangedNotification = "com.sdmj76.Mousecape.preferencesChanged"
+
+    static let appliedCursorKey = "MCAppliedCursor"
+    static let cursorScaleKey = "MCCursorScale"
+    static let handednessKey = "MCHandedness"
+    static let lightCursorKey = "MCLightCursor"
+    static let darkCursorKey = "MCDarkCursor"
+    static let appearanceCursorsEnabledKey = "MCAppearanceCursorsEnabled"
+    static let launchHelperKey = "launchHelperWithApp"
+
+    private static let notifiedKeys: Set<String> = [
+        appliedCursorKey, lightCursorKey, darkCursorKey, appearanceCursorsEnabledKey,
+    ]
+
+    static func value(forKey key: String) -> Any? {
+        CFPreferencesCopyValue(
+            key as CFString,
+            domain as CFString,
+            kCFPreferencesCurrentUser,
+            kCFPreferencesAnyHost
+        )
+    }
+
+    static func string(forKey key: String) -> String? {
+        value(forKey: key) as? String
+    }
+
+    static func bool(forKey key: String, defaultValue: Bool = false) -> Bool {
+        (value(forKey: key) as? Bool) ?? defaultValue
+    }
+
+    static func double(forKey key: String) -> Double? {
+        (value(forKey: key) as? NSNumber)?.doubleValue
+    }
+
+    static func setValue(_ value: Any?, forKey key: String) {
+        CFPreferencesSetValue(
+            key as CFString,
+            value as CFPropertyList,
+            domain as CFString,
+            kCFPreferencesCurrentUser,
+            kCFPreferencesAnyHost
+        )
+        if notifiedKeys.contains(key) {
+            CFNotificationCenterPostNotification(
+                CFNotificationCenterGetDarwinNotifyCenter(),
+                CFNotificationName(rawValue: preferencesChangedNotification as CFString),
+                nil,
+                nil,
+                true
+            )
+        }
+    }
+
+    // MARK: - Typed accessors
+
+    static var appliedCursor: String? {
+        get { string(forKey: appliedCursorKey) }
+        set { setValue(newValue, forKey: appliedCursorKey) }
+    }
+
+    static var cursorScale: Double? {
+        get { double(forKey: cursorScaleKey) }
+        set { setValue(newValue.map(NSNumber.init(value:)), forKey: cursorScaleKey) }
+    }
+
+    static var handednessLeft: Bool {
+        get { bool(forKey: handednessKey) }
+        set { setValue(newValue, forKey: handednessKey) }
+    }
+
+    static var lightCursor: String? {
+        get { string(forKey: lightCursorKey) }
+        set { setValue(newValue, forKey: lightCursorKey) }
+    }
+
+    static var darkCursor: String? {
+        get { string(forKey: darkCursorKey) }
+        set { setValue(newValue, forKey: darkCursorKey) }
+    }
+
+    static var appearanceCursorsEnabled: Bool {
+        get { bool(forKey: appearanceCursorsEnabledKey) }
+        set { setValue(newValue, forKey: appearanceCursorsEnabledKey) }
+    }
+
+    static var launchHelperWithApp: Bool {
+        get { bool(forKey: launchHelperKey, defaultValue: true) }
+        set { setValue(newValue, forKey: launchHelperKey) }
+    }
+}
