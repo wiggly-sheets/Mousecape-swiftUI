@@ -57,6 +57,9 @@ English | [中文](README_zh.md)
 - Quickly preview Windows format pointers and support quick preview for macOS.
 - Left-hand mode: mirror cursors horizontally for left-handed users
 - Multi-language support: English, Simplified Chinese, Traditional Chinese, Japanese, Korean, German, French
+- Separate light and dark cursors (fork addition): enable **Separate Light & Dark Cursors** in the menu-bar helper menu and pick a theme for each appearance; the applied cursor switches automatically when macOS switches appearance. Preference keys: `MCLightCursor`, `MCDarkCursor`, `MCAppearanceCursorsEnabled` in the `com.sdmj76.Mousecape` preferences domain (empty or disabled falls back to the normally applied cursor)
+- Bundled themes (fork addition): the app ships with a collection of cursor themes that are copied into your library on first launch (existing themes are never overwritten)
+- Import other cursor formats with the bundled `mousecloak` CLI (fork addition): `mousecloak import <path> [-o output.cape] [--inf-path scheme.inf]` converts Windows `.cur` indexes / `.ani` animations (single file, folder, or Windows `.inf` scheme) and MaCursor `.cursor` themes into `.cape` files
 
 ## Download & Installation
 ### System Requirements
