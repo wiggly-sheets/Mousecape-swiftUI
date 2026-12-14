@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- The Xcode project is generated from `Mousecape/project.yml` with XcodeGen; `make project` refreshes it.
+
 ## [1.2.1] - 2026-12-13
 
 - Batch folder import: import every cursor in a folder, skip unimportable files with reasons, and dedupe identical cursors by content (edited variants kept distinct).

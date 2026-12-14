@@ -69,6 +69,8 @@ This fork no longer depends on the private `Mousecape-Core` submodule. The main 
 git clone https://github.com/wiggly-sheets/Mousecape-swiftUI.git
 cd Mousecape-swiftUI
 xcodebuild -project Mousecape/Mousecape.xcodeproj -scheme Mousecape build
+
+The Xcode project is generated from `Mousecape/project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). The generated project is committed, so a clone builds without the tool; run `make project` after editing the spec.
 ```
 
 The rebuilt editor covers applying and resetting themes, importing and converting cursor formats, editing cursor hotspots and sizes, per-appearance light/dark themes, cursor scale, and left/right handedness. It includes drag-to-place hotspot editing in the editor preview, animated cursor previews, an add-cursor sheet (from an image/SVG or drawn pixel by pixel), English localization strings, and the upstream Mousecape app icon. It does not reproduce every feature of the original private app.
