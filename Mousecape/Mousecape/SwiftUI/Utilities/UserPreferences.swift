@@ -43,9 +43,11 @@ enum UserPreferences {
     }
 
     static func setValue(_ value: Any?, forKey key: String) {
+        // nil deletes the key; casting a nil optional to CFPropertyList traps, so map first.
+        let plist: CFPropertyList? = value.map { $0 as CFPropertyList }
         CFPreferencesSetValue(
             key as CFString,
-            value as CFPropertyList,
+            plist,
             domain as CFString,
             kCFPreferencesCurrentUser,
             kCFPreferencesAnyHost
