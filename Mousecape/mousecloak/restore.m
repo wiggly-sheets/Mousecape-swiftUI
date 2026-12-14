@@ -10,6 +10,7 @@
 #import "apply.h"
 #import "MCPrefs.h"
 #import "MCDefs.h"
+#import "CGSInternal/CGSCursor.h"
 
 NSString *restoreStringForIdentifier(NSString *identifier) {
     NSString *prefix = @"com.sdmj76.mousecape.backup.";
@@ -17,6 +18,26 @@ NSString *restoreStringForIdentifier(NSString *identifier) {
         return [identifier substringFromIndex:prefix.length];
     }
     return identifier;
+}
+
+// System core cursor index for a named cursor (e.g. Arrow -> 0), from
+// CGSCursorNameForSystemCursor. Core images are the true built-in defaults;
+// a backup captured after a custom cape was applied contains that cape, so
+// restoring from backup perpetuates it. Prefer core images when available.
+static NSNumber *MCCoreCursorIDForName(NSString *name) {
+    static NSDictionary *coreIDByName = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        NSMutableDictionary *map = [NSMutableDictionary dictionary];
+        for (int i = 0; i < 128; i++) {
+            char *cname = CGSCursorNameForSystemCursor((CGSCursorID)i);
+            if (cname) {
+                map[[NSString stringWithUTF8String:cname]] = @(i);
+            }
+        }
+        coreIDByName = map;
+    });
+    return coreIDByName[name];
 }
 
 void restoreCursorForIdentifier(NSString *ident) {
@@ -32,7 +53,25 @@ void restoreCursorForIdentifier(NSString *ident) {
           registered ? "YES" : "NO",
           cape ? "YES" : "NO");
 
-    if (cape && registered) {
+    NSNumber *coreID = MCCoreCursorIDForName(restoreIdent);
+    if (coreID) {
+        CFArrayRef images = NULL;
+        CGSize size;
+        CGPoint hotSpot;
+        NSUInteger frameCount;
+        CGFloat frameDuration;
+        CGError err = CoreCursorCopyImages(CGSMainConnectionID(), (CGSCursorID)coreID.intValue, &images, &size, &hotSpot, &frameCount, &frameDuration);
+        if (err == kCGErrorSuccess && images && CFArrayGetCount(images) > 0) {
+            int seed = 0;
+            err = CGSRegisterCursorWithImages(CGSMainConnectionID(), (char *)restoreIdent.UTF8String, true, true, size, hotSpot, frameCount, frameDuration, images, &seed);
+            CFRelease(images);
+            MMLog("    Core restore (id %ld): %s", (long)coreID.intValue, err == kCGErrorSuccess ? "SUCCESS" : "FAILED");
+            if (err != kCGErrorSuccess && cape && registered) {
+                BOOL success = applyCapeForIdentifier(cape, restoreIdent, YES, YES);
+                MMLog("    Backup fallback result: %s", success ? "SUCCESS" : "FAILED");
+            }
+        }
+    } else if (cape && registered) {
         BOOL success = applyCapeForIdentifier(cape, restoreIdent, YES, YES);
         MMLog("    Restore result: %s", success ? "SUCCESS" : "FAILED");
     } else {
