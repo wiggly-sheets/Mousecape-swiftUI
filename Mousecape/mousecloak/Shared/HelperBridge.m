@@ -1,1 +1,0 @@
-../../MousecapeHelper/HelperBridge.m

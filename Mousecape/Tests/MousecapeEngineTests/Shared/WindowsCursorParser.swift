@@ -1,0 +1,1 @@
+../../../Mousecape/SwiftUI/Utilities/WindowsCursorParser.swift

@@ -8,6 +8,15 @@ import PackageDescription
 // target and scripts/release-build.sh assembles the .app/.appex bundles by
 // hand (including signing the extensions with their own entitlements before
 // the main app).
+//
+// The cursor engine is mid-port from Objective-C to Swift. MousecapeEngine
+// is the Swift target (implementations exported with @_cdecl under their
+// original C names); MousecapeEngineC is the clang target holding the
+// not-yet-ported .m files plus the public headers that remain the API
+// contract, and Globals.m for the C variables Swift cannot define.
+// MousecapeCGS is a header-only shim exposing the private CGS headers and
+// the NSCursor private category to Swift. MousecapeEngine re-exports
+// MousecapeEngineC, so existing importers are unchanged.
 
 let argumentParser = "https://github.com/apple/swift-argument-parser"
 
@@ -25,18 +34,21 @@ let package = Package(
         .package(url: argumentParser, from: "1.2.0"),
     ],
     targets: [
-        // The ObjC cursor engine (mousecloak/*.m) as a plain library target.
-        // Every Swift target imports it instead of using a bridging header.
+        // Remaining Objective-C engine files (sources shrink as the port
+        // proceeds) plus the shared headers. Path is mousecloak/; the
+        // Swift files there (CursorImport.swift) are not in sources.
         .target(
-            name: "MousecapeEngine",
+            name: "MousecapeEngineC",
+            dependencies: ["MousecapeCGS"],
             path: "mousecloak",
             exclude: [
-                "main.swift",
-                "CursorImport.swift",
                 "analyze_cursor_aliases.m",
                 "discover_cursors.m",
-                "mousecloak-Bridging-Header.h",
-                "mousecloak-Prefix.pch",
+                "CursorImport.swift",
+            ],
+            sources: [
+                "Globals.m",
+                "MCLoggerC.m",
             ],
             publicHeadersPath: ".",
             cSettings: [
@@ -51,15 +63,30 @@ let package = Package(
                 .linkedFramework("Security"),
             ]
         ),
+        // Header-only shim for the private headers Swift needs.
+        .target(
+            name: "MousecapeCGS",
+            path: "CGSShim",
+            publicHeadersPath: ".",
+            cSettings: [
+                .headerSearchPath("../mousecloak"),
+                .headerSearchPath("../mousecloak/CGSInternal"),
+            ]
+        ),
+        // Swift cursor engine (MousecapeEngine/*.swift).
+        .target(
+            name: "MousecapeEngine",
+            dependencies: ["MousecapeEngineC", "MousecapeCGS"],
+            path: "MousecapeEngine",
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
         .executableTarget(
             name: "Mousecape",
             dependencies: ["MousecapeEngine"],
             path: "Mousecape",
             exclude: [
                 "Assets.xcassets",
-                "Mousecape-Bridging-Header.h",
                 "Mousecape-Info.plist",
-                "Mousecape-Prefix.pch",
                 "DefaultMacCape.cape",
             ],
             sources: ["SwiftUI", "Shared/CursorImport.swift"],
@@ -71,10 +98,7 @@ let package = Package(
             dependencies: ["MousecapeEngine"],
             path: "MousecapeHelper",
             exclude: [
-                "HelperBridge.h",
-                "HelperBridge.m",
                 "MousecapeHelper-Info.plist",
-                "MousecapeHelper-Bridging-Header.h",
             ],
             sources: [
                 "HelperDebugLog.swift",
@@ -126,6 +150,22 @@ let package = Package(
             ],
             path: "MousecloakCLI",
             sources: ["main.swift", "Shared/CursorImport.swift"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        .testTarget(
+            name: "MousecapeEngineTests",
+            dependencies: ["MousecapeEngine"],
+            path: "Tests/MousecapeEngineTests",
+            sources: [
+                "MCPrefsTests.swift",
+                "ScaleTests.swift",
+                "BackupNamingTests.swift",
+                "MCLoggerTests.swift",
+                "CursorImportTests.swift",
+                "WindowsCursorParserTests.swift",
+                "Shared/CursorImport.swift",
+                "Shared/WindowsCursorParser.swift",
+            ],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
     ]

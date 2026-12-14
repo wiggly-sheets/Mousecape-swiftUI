@@ -81,6 +81,7 @@ build_one() {
   rm -f "$helper/Contents/Resources/actool-partial.plist"
 
   cp -R "$pkg/BundledThemes" "$res/"
+  cp "$pkg/Mousecape/DefaultMacCape.cape" "$res/"
 
   stamp_version "$app/Contents/Info.plist"
   stamp_version "$helper/Contents/Info.plist"
