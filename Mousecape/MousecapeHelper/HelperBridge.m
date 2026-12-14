@@ -7,12 +7,12 @@
 
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
-#import "../mousecloak/listen.h"
-#import "../mousecloak/MCLogger.h"
-#import "../mousecloak/MCPrefs.h"
-#import "../mousecloak/restore.h"
-#import "../mousecloak/CGSInternal/CGSCursor.h"
-#import "../mousecloak/CGSInternal/CGSConnection.h"
+#import "../listen.h"
+#import "../MCLogger.h"
+#import "../MCPrefs.h"
+#import "../restore.h"
+#import "../CGSInternal/CGSCursor.h"
+#import "../CGSInternal/CGSConnection.h"
 
 // These functions are already provided by the .m files added to the target
 // This file just ensures proper linking

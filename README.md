@@ -68,10 +68,11 @@ This fork no longer depends on the private `Mousecape-Core` submodule. The main 
 ```bash
 git clone https://github.com/wiggly-sheets/Mousecape-swiftUI.git
 cd Mousecape-swiftUI
-xcodebuild -project Mousecape/Mousecape.xcodeproj -scheme Mousecape build
-
-The Xcode project is generated from `Mousecape/project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). The generated project is committed, so a clone builds without the tool; run `make project` after editing the spec.
+make test             # build all five products with SwiftPM
+make release-artifacts # assemble per-arch release DMGs
 ```
+
+The package lives in `Mousecape/Package.swift`. SwiftPM has no app or app-extension product types, so the app, login helper, both QuickLook extensions, and the `mousecloak` CLI are executable targets over the shared `MousecapeEngine` ObjC library, and `scripts/release-build.sh` assembles the signed bundles by hand. Open `Mousecape/Package.swift` in Xcode to work on the code.
 
 The rebuilt editor covers applying and resetting themes, importing and converting cursor formats, editing cursor hotspots and sizes, per-appearance light/dark themes, cursor scale, and left/right handedness. It includes drag-to-place hotspot editing in the editor preview, animated cursor previews, an add-cursor sheet (from an image/SVG or drawn pixel by pixel), English localization strings, and the upstream Mousecape app icon. It does not reproduce every feature of the original private app.
 

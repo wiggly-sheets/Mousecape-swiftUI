@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - The Xcode project is generated from `Mousecape/project.yml` with XcodeGen; `make project` refreshes it.
+- Full Swift Package Manager build: the Xcode project is gone. `make test` builds the app, helper, both QuickLook extensions, and the `mousecloak` CLI from `Mousecape/Package.swift`; releases assemble the signed bundles in `scripts/release-build.sh`.
 
 ## [1.2.1] - 2026-12-13
 

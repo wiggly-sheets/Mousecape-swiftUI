@@ -9,8 +9,7 @@ cd "$ROOT"
 MODE="${1:-}"
 VERSION="${2:-}"
 APP_NAME="Mousecape"
-PROJECT="Mousecape/Mousecape.xcodeproj"
-SCHEME="Mousecape"
+PACKAGE="Mousecape"
 RELEASE_DIR="release"
 
 die() { echo "error: $*" >&2; exit 1; }
@@ -19,6 +18,11 @@ die() { echo "error: $*" >&2; exit 1; }
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || die "invalid version: $VERSION"
 command -v create-dmg >/dev/null || die "create-dmg not found (brew install create-dmg)"
 
+stamp_version() {
+  /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$1"
+  /usr/libexec/PlistBuddy -c "Set :CFBundleVersion 1" "$1"
+}
+
 build_one() {
   local arch="$1"
   local derived="$RELEASE_DIR/build-$arch"
@@ -26,15 +30,75 @@ build_one() {
   local app="$products/$APP_NAME.app"
   local dmg="$RELEASE_DIR/$APP_NAME-$VERSION-$arch.dmg"
   local staging="$RELEASE_DIR/staging-$arch"
+  local pkg="$ROOT/$PACKAGE"
+  local helper="$app/Contents/Library/LoginItems/MousecapeHelper.app"
+  local appex_q="$app/Contents/PlugIns/MousecapeQuickLook.appex"
+  local appex_t="$app/Contents/PlugIns/MousecapeQuickLookThumbnail.appex"
+  local res="$app/Contents/Resources"
 
-  echo "== $arch: xcodebuild =="
-  xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
-    -derivedDataPath "$derived" \
-    ARCHS="$arch" ONLY_ACTIVE_ARCH=YES \
-    MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION=1 \
-    CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM='' \
-    build >/dev/null
-  [[ -d "$app" ]] || die "built app not found at $app"
+  echo "== $arch: swift build =="
+  # Build first: --show-bin-path alone does not compile anything.
+  swift build --package-path "$pkg" -c release --arch "$arch" >/dev/null
+  local bin
+  bin="$(swift build --package-path "$pkg" -c release --arch "$arch" --show-bin-path)"
+
+  rm -rf "$app"
+  mkdir -p "$app/Contents/MacOS" "$res" \
+    "$helper/Contents/MacOS" "$helper/Contents/Resources" \
+    "$appex_q/Contents/MacOS" "$appex_q/Contents/Resources" \
+    "$appex_t/Contents/MacOS" "$appex_t/Contents/Resources"
+
+  cp "$bin/$APP_NAME" "$app/Contents/MacOS/$APP_NAME"
+  cp "$bin/mousecloak" "$app/Contents/MacOS/mousecloak"
+  cp "$pkg/$APP_NAME/$APP_NAME-Info.plist" "$app/Contents/Info.plist"
+  printf 'APPL????' > "$app/Contents/PkgInfo"
+
+  cp "$bin/MousecapeHelper" "$helper/Contents/MacOS/MousecapeHelper"
+  cp "$pkg/MousecapeHelper/MousecapeHelper-Info.plist" "$helper/Contents/Info.plist"
+  printf 'APPL????' > "$helper/Contents/PkgInfo"
+
+  cp "$bin/MousecapeQuickLook" "$appex_q/Contents/MacOS/MousecapeQuickLook"
+  cp "$pkg/MousecapeQuickLook/Info.plist" "$appex_q/Contents/Info.plist"
+  cp -R "$pkg"/MousecapeQuickLook/*.lproj "$appex_q/Contents/Resources/"
+
+  cp "$bin/MousecapeQuickLookThumbnail" "$appex_t/Contents/MacOS/MousecapeQuickLookThumbnail"
+  cp "$pkg/MousecapeQuickLookThumbnail/Info.plist" "$appex_t/Contents/Info.plist"
+  cp -R "$pkg"/MousecapeQuickLookThumbnail/*.lproj "$appex_t/Contents/Resources/"
+
+  # Compiled Localizable.strings from the SwiftPM app resource bundle.
+  local spmres="$bin/${APP_NAME}_${APP_NAME}.bundle/Contents/Resources"
+  cp -R "$spmres"/*.lproj "$res/"
+  cp -R "$spmres"/*.lproj "$helper/Contents/Resources/"
+
+  actool "$pkg/$APP_NAME/Assets.xcassets" --compile "$res" \
+    --output-partial-info-plist "$res/actool-partial.plist" \
+    --platform macosx --minimum-deployment-target 14.0 --target-device mac \
+    --app-icon AppIcon --include-all-app-icons >/dev/null
+  rm -f "$res/actool-partial.plist"
+  actool "$pkg/$APP_NAME/Assets.xcassets" --compile "$helper/Contents/Resources" \
+    --output-partial-info-plist "$helper/Contents/Resources/actool-partial.plist" \
+    --platform macosx --minimum-deployment-target 14.0 --target-device mac >/dev/null
+  rm -f "$helper/Contents/Resources/actool-partial.plist"
+
+  cp -R "$pkg/BundledThemes" "$res/"
+
+  stamp_version "$app/Contents/Info.plist"
+  stamp_version "$helper/Contents/Info.plist"
+  stamp_version "$appex_q/Contents/Info.plist"
+  stamp_version "$appex_t/Contents/Info.plist"
+
+  # Sign nested bundles first (extensions keep their sandbox entitlements),
+  # then the CLI tool, then the main app last.
+  codesign --force --sign - --options runtime \
+    --entitlements "$pkg/MousecapeQuickLook/MousecapeQuickLook.entitlements" "$appex_q"
+  codesign --force --sign - --options runtime \
+    --entitlements "$pkg/MousecapeQuickLookThumbnail/MousecapeQuickLookThumbnail.entitlements" "$appex_t"
+  codesign --force --sign - --options runtime "$helper"
+  codesign --force --sign - --options runtime "$app/Contents/MacOS/mousecloak"
+  codesign --force --sign - --options runtime "$app"
+
+  [[ -x "$app/Contents/MacOS/mousecloak" ]] || die "mousecloak missing in $app"
+  [[ -x "$app/Contents/MacOS/$APP_NAME" ]] || die "app binary missing in $app"
 
   echo "== $arch: dmg =="
   rm -rf "$staging" "$dmg"

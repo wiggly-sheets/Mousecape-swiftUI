@@ -5,6 +5,7 @@
 //  Simple debug logging wrapper for MousecapeHelper
 //
 
+import MousecapeEngine
 import Foundation
 
 /// Debug logging function for MousecapeHelper

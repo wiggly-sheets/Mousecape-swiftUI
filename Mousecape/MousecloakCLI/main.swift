@@ -6,6 +6,7 @@
 //  Copyright (c) 2013-2025 Sdmj76. All rights reserved.
 //
 
+import MousecapeEngine
 import Foundation
 import ArgumentParser
 
@@ -324,7 +325,7 @@ extension MousecloakCLI {
 private func printHeader(suppressCopyright: Bool) {
     #if DEBUG
     MCLoggerInit()
-    MCLoggerWrite("=== mousecloak CLI Started ===")
+    print("=== mousecloak CLI Started ===")
     #endif
 
     if !suppressCopyright {

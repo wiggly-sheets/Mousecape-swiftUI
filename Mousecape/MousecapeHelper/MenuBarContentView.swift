@@ -5,6 +5,7 @@
 //  Created by Claude Code on 2026-03-06.
 //
 
+import MousecapeEngine
 import SwiftUI
 import AppKit
 import Combine

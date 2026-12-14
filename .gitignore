@@ -72,3 +72,5 @@ __pycache__
 .vscode
 CLAUDE.md
 release/
+
+.build/

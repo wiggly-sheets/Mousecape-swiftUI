@@ -1,4 +1,5 @@
 import AppKit
+import MousecapeEngine
 import Combine
 import Foundation
 import ServiceManagement

@@ -25,10 +25,6 @@ jobs:
     runs-on: macos-26
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-    strategy:
-      matrix:
-        configuration: [Release, Debug]
-        
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -37,16 +33,13 @@ jobs:
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
 
 
-      - name: Cache Xcode DerivedData
+      - name: Cache SwiftPM build
         uses: actions/cache@v5
         with:
-          path: |
-            ~/Library/Developer/Xcode/DerivedData
-            ~/Library/Caches/org.swift.swiftpm
-          key: ${{ runner.os }}-xcode-${{ matrix.configuration }}-${{ hashFiles('**/*.xcodeproj/project.pbxproj') }}
+          path: Mousecape/.build
+          key: ${{ runner.os }}-spm-${{ hashFiles('**/Package.resolved') }}
           restore-keys: |
-            ${{ runner.os }}-xcode-${{ matrix.configuration }}-
-            ${{ runner.os }}-xcode-
+            ${{ runner.os }}-spm-
 
       - name: Select Xcode 26
         run: |
@@ -62,30 +55,19 @@ jobs:
           fi
           xcodebuild -version
 
-      - name: Build Mousecape (${{ matrix.configuration }})
+      - name: Build Mousecape
         run: |
-          xcodebuild -project Mousecape/Mousecape.xcodeproj \
-            -scheme Mousecape \
-            -configuration ${{ matrix.configuration }} \
-            CODE_SIGN_IDENTITY="-" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=YES \
-            build
+          make test
+          make release-artifacts
 
       - name: Prepare artifact
         run: |
           # 查找构建产物
-          BUILD_DIR=$(find ~/Library/Developer/Xcode/DerivedData -name "Mousecape.app" -type d | head -1)
-          if [ -n "$BUILD_DIR" ]; then
+          BUILD_DIR=$PWD/release/build-arm64/Build/Products/Release/Mousecape.app
+          if [ -d "$BUILD_DIR" ]; then
             echo "Found app at: $BUILD_DIR"
             mkdir -p /tmp/artifact
-
-            # 根据配置决定文件名后缀
-            if [ "${{ matrix.configuration }}" == "Debug" ]; then
-              FILENAME="Mousecape_debug.app.zip"
-            else
-              FILENAME="Mousecape.app.zip"
-            fi
+            FILENAME="Mousecape.app.zip"
 
             # 使用 ditto 创建 zip 保持 .app 结构
             ditto -c -k --keepParent "$BUILD_DIR" "/tmp/artifact/${FILENAME}"
@@ -93,13 +75,12 @@ jobs:
             ls -lh /tmp/artifact/
           else
             echo "Error: Mousecape.app not found"
-            find ~/Library/Developer/Xcode/DerivedData -name "*.app" -type d
             exit 1
           fi
 
       - name: Upload artifact
         uses: actions/upload-artifact@v5
         with:
-          name: Mousecape-${{ matrix.configuration }}-${{ github.sha }}
+          name: Mousecape-${{ github.sha }}
           path: /tmp/artifact/*.zip
           retention-days: 7

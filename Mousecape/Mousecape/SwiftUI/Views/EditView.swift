@@ -1,3 +1,4 @@
+import MousecapeEngine
 import SwiftUI
 
 struct EditView: View {
