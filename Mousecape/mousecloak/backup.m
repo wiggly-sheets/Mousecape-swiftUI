@@ -78,14 +78,6 @@ void backupCursorForIdentifier(NSString *ident) {
 
 void backupAllCursors(void) {
     MMLog("=== backupAllCursors ===");
-    bool arrowRegistered = false;
-    MCIsCursorRegistered(CGSMainConnectionID(), (char *)backupStringForIdentifier(@"com.apple.coregraphics.Arrow").UTF8String, &arrowRegistered);
-
-    if (arrowRegistered) {
-        MMLog("Skipping backup, backup already exists");
-//         we are already backed up
-        return;
-    }
     // Backup all cursors (default + synonyms)
     MMLog("--- Backing up all cursors ---");
     MCEnumerateAllCursorIdentifiers(^(NSString *name) {

@@ -14,6 +14,7 @@
 		BD0000132F5B290000000001 /* AddCursorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0000122F5B290000000001 /* AddCursorSheet.swift */; };
 		BD0000152F5B290000000001 /* PixelCursorEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0000142F5B290000000001 /* PixelCursorEditor.swift */; };
 		BD0000172F5B290000000001 /* StoreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0000162F5B290000000001 /* StoreView.swift */; };
+		BD0000192F5B290000000001 /* DefaultMacCape.cape in Resources */ = {isa = PBXBuildFile; fileRef = BD0000182F5B290000000001 /* DefaultMacCape.cape */; };
 		BD0000062F5B290000000001 /* CursorImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0000032F5B290000000001 /* CursorImport.swift */; };
 		BD0000072F5B290000000001 /* CursorImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0000032F5B290000000001 /* CursorImport.swift */; };
 		1B57EC46401E4928B48C5E89 /* ArgumentParser in Frameworks */ = {isa = PBXBuildFile; productRef = 86D2A987242A45FBB21AE949 /* ArgumentParser */; };
@@ -162,6 +163,7 @@
 		BD0000122F5B290000000001 /* AddCursorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddCursorSheet.swift; sourceTree = "<group>"; };
 		BD0000142F5B290000000001 /* PixelCursorEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PixelCursorEditor.swift; sourceTree = "<group>"; };
 		BD0000162F5B290000000001 /* StoreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreView.swift; sourceTree = "<group>"; };
+		BD0000182F5B290000000001 /* DefaultMacCape.cape */ = {isa = PBXFileReference; lastKnownFileType = data; path = DefaultMacCape.cape; sourceTree = "<group>"; };
 		7A5B757C0780EA0A10BF1469 /* main.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		AA1000054000000000000001 /* MousecapeQuickLook.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MousecapeQuickLook.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AB2000054000000000000001 /* MousecapeQuickLookThumbnail.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MousecapeQuickLookThumbnail.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -455,6 +457,7 @@
 				FAC69FD7189D623C00BC829D /* Mousecape-Prefix.pch */,
 				FAC69F7C189D603C00BC829D /* Assets.xcassets */,
 				DE53D4022F3B398800011C1F /* Localizable.xcstrings */,
+				BD0000182F5B290000000001 /* DefaultMacCape.cape */,
 				FAC69F6B189D603C00BC829D /* Supporting Files */,
 			);
 			path = Mousecape;
@@ -731,6 +734,7 @@
 				BD0000022F5B290000000001 /* BundledThemes in Resources */,
 				FAC69F7D189D603C00BC829D /* Assets.xcassets in Resources */,
 				DE53D4032F3B398800011C1F /* Localizable.xcstrings in Resources */,
+				BD0000192F5B290000000001 /* DefaultMacCape.cape in Resources */,
 			);
 		};
 /* End PBXResourcesBuildPhase section */

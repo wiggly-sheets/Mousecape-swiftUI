@@ -10,6 +10,7 @@
 #import "apply.h"
 #import "MCPrefs.h"
 #import "MCDefs.h"
+#import <AppKit/AppKit.h>
 #import "CGSInternal/CGSCursor.h"
 
 NSString *restoreStringForIdentifier(NSString *identifier) {
@@ -20,24 +21,35 @@ NSString *restoreStringForIdentifier(NSString *identifier) {
     return identifier;
 }
 
-// System core cursor index for a named cursor (e.g. Arrow -> 0), from
-// CGSCursorNameForSystemCursor. Core images are the true built-in defaults;
-// a backup captured after a custom cape was applied contains that cape, so
-// restoring from backup perpetuates it. Prefer core images when available.
-static NSNumber *MCCoreCursorIDForName(NSString *name) {
-    static NSDictionary *coreIDByName = nil;
+// Pristine factory cursor images shipped in the app bundle
+// (DefaultMacCape.cape, extracted system defaults). WindowServer
+// registrations, core slots, NSCursor presets, and backups can all
+// reflect a previously applied custom cape; disk resources cannot.
+static NSDictionary *MCPristineCursors(void) {
+    static NSDictionary *cursors = nil;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        NSMutableDictionary *map = [NSMutableDictionary dictionary];
-        for (int i = 0; i < 128; i++) {
-            char *cname = CGSCursorNameForSystemCursor((CGSCursorID)i);
-            if (cname) {
-                map[[NSString stringWithUTF8String:cname]] = @(i);
+        NSString *path = [[[NSProcessInfo processInfo] environment] objectForKey:@"MOUSECAPE_DEFAULT_CAPE"];
+        if (!path) {
+            path = [[NSBundle mainBundle] pathForResource:@"DefaultMacCape" ofType:@"cape"];
+        }
+        if (!path) {
+            NSString *dir = [[NSBundle mainBundle] executablePath].stringByDeletingLastPathComponent;
+            for (int i = 0; i < 6 && dir.length > 1; i++) {
+                dir = dir.stringByDeletingLastPathComponent;
+                NSString *candidate = [dir stringByAppendingPathComponent:@"Resources/DefaultMacCape.cape"];
+                if ([[NSFileManager defaultManager] fileExistsAtPath:candidate]) {
+                    path = candidate;
+                    break;
+                }
             }
         }
-        coreIDByName = map;
+        if (path) {
+            NSDictionary *capeDict = [NSDictionary dictionaryWithContentsOfFile:path];
+            cursors = capeDict[@"Cursors"];
+        }
     });
-    return coreIDByName[name];
+    return cursors;
 }
 
 void restoreCursorForIdentifier(NSString *ident) {
@@ -53,32 +65,37 @@ void restoreCursorForIdentifier(NSString *ident) {
           registered ? "YES" : "NO",
           cape ? "YES" : "NO");
 
-    NSNumber *coreID = MCCoreCursorIDForName(restoreIdent);
-    if (coreID) {
-        CFArrayRef images = NULL;
-        CGSize size;
-        CGPoint hotSpot;
-        NSUInteger frameCount;
-        CGFloat frameDuration;
-        CGError err = CoreCursorCopyImages(CGSMainConnectionID(), (CGSCursorID)coreID.intValue, &images, &size, &hotSpot, &frameCount, &frameDuration);
-        if (err == kCGErrorSuccess && images && CFArrayGetCount(images) > 0) {
-            int seed = 0;
-            err = CGSRegisterCursorWithImages(CGSMainConnectionID(), (char *)restoreIdent.UTF8String, true, true, size, hotSpot, frameCount, frameDuration, images, &seed);
-            CFRelease(images);
-            MMLog("    Core restore (id %ld): %s", (long)coreID.intValue, err == kCGErrorSuccess ? "SUCCESS" : "FAILED");
-            if (err != kCGErrorSuccess && cape && registered) {
-                BOOL success = applyCapeForIdentifier(cape, restoreIdent, YES, YES);
-                MMLog("    Backup fallback result: %s", success ? "SUCCESS" : "FAILED");
-            }
-        }
-    } else if (cape && registered) {
-        BOOL success = applyCapeForIdentifier(cape, restoreIdent, YES, YES);
-        MMLog("    Restore result: %s", success ? "SUCCESS" : "FAILED");
-    } else {
-        MMLog("    Skipped - no cape or not registered");
+    // 1) Pristine disk images (factory defaults shipped in the bundle)
+    //    win over any WindowServer-side state, polluted or not.
+    NSDictionary *pristineCursors = MCPristineCursors();
+    NSDictionary *pristine = pristineCursors[restoreIdent];
+    if (!pristine && [restoreIdent hasSuffix:@".ArrowS"]) {
+        pristine = pristineCursors[@"com.apple.coregraphics.Arrow"];
+    }
+    if (!pristine && [restoreIdent hasSuffix:@".IBeamS"]) {
+        pristine = pristineCursors[@"com.apple.coregraphics.IBeam"];
     }
 
-    CGSRemoveRegisteredCursor(CGSMainConnectionID(), (char *)ident.UTF8String, false);
+    BOOL done = NO;
+    if (pristine) {
+        done = applyCapeForIdentifier(pristine, restoreIdent, YES, NO);
+        MMLog("    Pristine restore: %s", restoreIdent.UTF8String);
+    }
+    if (!done && cape && registered) {
+        BOOL success = applyCapeForIdentifier(cape, restoreIdent, YES, YES);
+        MMLog("    Backup restore result: %s", success ? "SUCCESS" : "FAILED");
+        done = success;
+    }
+    if (!done) {
+        CGError removeErr = CGSRemoveRegisteredCursor(CGSMainConnectionID(), (char *)restoreIdent.UTF8String, true);
+        if (removeErr == kCGErrorSuccess) {
+            MMLog("    Removed override (built-in fallback): %s", restoreIdent.UTF8String);
+        } else {
+            MMLog("    Skipped - no pristine/backup image, remove err %d", (int)removeErr);
+        }
+    }
+
+    CGSRemoveRegisteredCursor(CGSMainConnectionID(), (char *)ident.UTF8String, true);
     MMLog("    Removed backup cursor");
 }
 
@@ -95,6 +112,11 @@ void resetAllCursors(void) {
     MCSetDefault(@1.0, MCPreferencesCursorScaleKey);
     CGSSetCursorScale(CGSMainConnectionID(), 1.0);
 
+    // Drop core-slot overrides; named cursors restore from disk below.
+    CoreCursorUnregisterAll(CGSMainConnectionID());
+    // Unconditional: helper must not reapply the old cape after reset.
+    MCSetDefault(NULL, MCPreferencesAppliedCursorKey);
+
     // Restore all cursors (default + synonyms)
     MMLog("--- Restoring all cursors ---");
     MCEnumerateAllCursorIdentifiers(^(NSString *name) {
@@ -107,11 +129,10 @@ void resetAllCursors(void) {
     MMLog("CoreCursorUnregisterAll result: %d", err);
 
     if (err == 0) {
-        MCSetDefault(NULL, MCPreferencesAppliedCursorKey);
-
-        for (int x = 0; x < 45; x++) {
-            CoreCursorSet(CGSMainConnectionID(), x);
+        for (CGSCursorID i = 0; i < 45; i++) {
+            CoreCursorSet(CGSMainConnectionID(), i);
         }
+        MCSetDefault(NULL, MCPreferencesAppliedCursorKey);
 
         MMLog(BOLD GREEN "Successfully restored all cursors." RESET);
     } else {
