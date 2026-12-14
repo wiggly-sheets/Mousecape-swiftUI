@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 struct MainView: View {
     @EnvironmentObject private var state: AppState
     @State private var showingStore = false
+    @Environment(\.openSettings) private var openSettings
+    @ObservedObject private var settingsOpener = SettingsOpener.shared
 
     var body: some View {
         NavigationSplitView {
@@ -70,6 +72,9 @@ struct MainView: View {
         }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             handleDrop(providers)
+        }
+        .onChange(of: settingsOpener.count) { _, newCount in
+            if newCount > 0 { openSettings() }
         }
         .alert(
             "Mousecape",

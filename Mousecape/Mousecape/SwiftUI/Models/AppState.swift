@@ -18,6 +18,7 @@ final class AppState: ObservableObject {
     @Published var lightCursorStem = ""
     @Published var darkCursorStem = ""
     @Published var launchHelperWithApp = true
+    @Published var showMenuBarIcon = true
 
     init() {
         DirectoryLocations.ensureCapesDirectory()
@@ -78,6 +79,7 @@ final class AppState: ObservableObject {
         lightCursorStem = UserPreferences.lightCursor ?? ""
         darkCursorStem = UserPreferences.darkCursor ?? ""
         launchHelperWithApp = UserPreferences.launchHelperWithApp
+        showMenuBarIcon = UserPreferences.showMenuBarIcon
         syncHelperRegistration(showErrors: false)
     }
 
@@ -114,6 +116,15 @@ final class AppState: ObservableObject {
         launchHelperWithApp = value
         UserPreferences.launchHelperWithApp = value
         syncHelperRegistration(showErrors: true)
+    }
+
+    func setShowMenuBarIcon(_ value: Bool) {
+        showMenuBarIcon = value
+        UserPreferences.showMenuBarIcon = value
+        DistributedNotificationCenter.default().postNotificationName(
+            NSNotification.Name("com.sdmj76.Mousecape.menuBarVisibilityChanged"),
+            object: nil
+        )
     }
 
     private func syncHelperRegistration(showErrors: Bool) {

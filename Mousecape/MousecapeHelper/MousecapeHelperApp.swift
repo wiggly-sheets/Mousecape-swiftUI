@@ -33,7 +33,7 @@ class MenuBarState {
             kCFPreferencesAnyHost
         )
         let value = CFPreferencesCopyValue(
-            "launchHelperWithApp" as CFString,
+            "showMenuBarIcon" as CFString,
             "com.sdmj76.Mousecape" as CFString,
             kCFPreferencesCurrentUser,
             kCFPreferencesAnyHost

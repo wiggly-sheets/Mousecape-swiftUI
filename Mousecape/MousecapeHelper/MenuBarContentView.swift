@@ -183,6 +183,11 @@ struct MenuBarContentView: View {
             }
             .keyboardShortcut("o", modifiers: .command)
 
+            Button(String(localized: "Settings\u{2026}")) {
+                openSettings()
+            }
+            .keyboardShortcut(",", modifiers: .command)
+
             Divider()
 
             Button(String(localized: "Reset Cursors")) {
@@ -209,6 +214,19 @@ struct MenuBarContentView: View {
             .deletingLastPathComponent() // Remove Contents/ -> Mousecape.app/
 
         NSWorkspace.shared.open(mainAppURL)
+    }
+
+    private func openSettings() {
+        openMainApp()
+        // Main app registers for this after launch; post twice to cover launch latency.
+        for delay in [0.6, 1.8] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                DistributedNotificationCenter.default().postNotificationName(
+                    NSNotification.Name("com.sdmj76.Mousecape.openSettings"),
+                    object: nil
+                )
+            }
+        }
     }
 
     private func resetCursors() {

@@ -45,6 +45,14 @@ struct SettingsView: View {
                     )
                 )
 
+                Toggle(
+                    "Show menu bar icon",
+                    isOn: Binding(
+                        get: { state.showMenuBarIcon },
+                        set: { state.setShowMenuBarIcon($0) }
+                    )
+                )
+
                 Button("Reset Cursors to macOS Default", role: .destructive) {
                     state.reset()
                 }

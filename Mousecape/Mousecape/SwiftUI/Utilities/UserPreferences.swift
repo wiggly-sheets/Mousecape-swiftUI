@@ -14,6 +14,7 @@ enum UserPreferences {
     static let darkCursorKey = "MCDarkCursor"
     static let appearanceCursorsEnabledKey = "MCAppearanceCursorsEnabled"
     static let launchHelperKey = "launchHelperWithApp"
+    static let showMenuBarIconKey = "showMenuBarIcon"
     static let baseCursorKey = "MCBaseCursor"
     static let seededBundledThemesKey = "MCSeededBundledThemes"
 
@@ -108,5 +109,10 @@ enum UserPreferences {
     static var launchHelperWithApp: Bool {
         get { bool(forKey: launchHelperKey, defaultValue: true) }
         set { setValue(newValue, forKey: launchHelperKey) }
+    }
+
+    static var showMenuBarIcon: Bool {
+        get { bool(forKey: showMenuBarIconKey, defaultValue: true) }
+        set { setValue(newValue, forKey: showMenuBarIconKey) }
     }
 }
