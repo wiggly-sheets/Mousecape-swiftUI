@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build per-arch release DMGs and checksums.txt, or verify them.
-# Usage: scripts/release-build.sh build|verify X.Y.Z
+# Usage: scripts/release-build.sh build|verify|install X.Y.Z
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -14,9 +14,9 @@ RELEASE_DIR="release"
 
 die() { echo "error: $*" >&2; exit 1; }
 
-[[ -n "$VERSION" ]] || die "usage: scripts/release-build.sh build|verify X.Y.Z"
+[[ -n "$VERSION" ]] || die "usage: scripts/release-build.sh build|verify|install X.Y.Z"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || die "invalid version: $VERSION"
-command -v create-dmg >/dev/null || die "create-dmg not found (brew install create-dmg)"
+[[ "$MODE" != build ]] || command -v create-dmg >/dev/null || die "create-dmg not found (brew install create-dmg)"
 
 stamp_version() {
   /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$1"
@@ -25,6 +25,7 @@ stamp_version() {
 
 build_one() {
   local arch="$1"
+  local want_dmg="${2:-1}"
   local derived="$RELEASE_DIR/build-$arch"
   local products="$derived/Build/Products/Release"
   local app="$products/$APP_NAME.app"
@@ -101,6 +102,7 @@ build_one() {
   [[ -x "$app/Contents/MacOS/mousecloak" ]] || die "mousecloak missing in $app"
   [[ -x "$app/Contents/MacOS/$APP_NAME" ]] || die "app binary missing in $app"
 
+  [[ "$want_dmg" == 1 ]] || return 0
   echo "== $arch: dmg =="
   rm -rf "$staging" "$dmg"
   mkdir -p "$staging"
@@ -144,8 +146,20 @@ verify() {
   done
 }
 
+install() {
+  local arch
+  arch="$(uname -m)"
+  build_one "$arch" 0
+  local dest="${INSTALL_DIR:-/Applications}"
+  mkdir -p "$dest"
+  rm -rf "$dest/$APP_NAME.app"
+  cp -R "$RELEASE_DIR/build-$arch/Build/Products/Release/$APP_NAME.app" "$dest/$APP_NAME.app"
+  echo "Installed $dest/$APP_NAME.app"
+}
+
 case "$MODE" in
   build) build ;;
+  install) install ;;
   verify) verify ;;
-  *) die "usage: scripts/release-build.sh build|verify X.Y.Z" ;;
+  *) die "usage: scripts/release-build.sh build|verify|install X.Y.Z" ;;
 esac
