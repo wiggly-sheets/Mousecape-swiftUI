@@ -43,7 +43,7 @@ public func createCapeImpl(_ input: NSString, _ output: NSString, _ convert: Boo
         }
     }
 
-    if !cape.write(to: URL(fileURLWithPath: output as String), atomically: false) {
+    if !mcWriteBinaryPlistImpl(cape, output, false) {
         let reason = String(format: NSLocalizedString("The destination, %@, is not writable.", comment: ""), output as String)
         return makeError(-2, reason)
     }
@@ -120,8 +120,8 @@ public func createCapeFromDirectoryImpl(_ path: NSString) -> NSDictionary? {
             mcLog("\u{1b}[1m\u{1b}[31mInvalid Points High (1-1024)\u{1b}[0m")
             continue
         }
-        guard let fC = promptUInt("Frame Count: ", 1...24) else {
-            mcLog("\u{1b}[1m\u{1b}[31mInvalid Frame Count (1-24)\u{1b}[0m")
+        guard let fC = promptUInt("Frame Count: ", 1...UInt(MCMaxFrameCount)) else {
+            mcLog("\u{1b}[1m\u{1b}[31mInvalid Frame Count (1-\(MCMaxFrameCount))\u{1b}[0m")
             continue
         }
         guard let fD = promptDouble("Frame Duration: ", 0...60) else {
@@ -447,7 +447,7 @@ public func dumpCursorsToFileImpl(_ path: NSString, _ progress: (@convention(blo
 
     cleanup()
 
-    return cape.write(to: URL(fileURLWithPath: path as String), atomically: false)
+    return mcWriteBinaryPlistImpl(cape, path, false)
 }
 
 @_cdecl("exportCape")

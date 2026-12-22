@@ -9,6 +9,7 @@ struct EditView: View {
     @State private var selectedIndex: Int
     @State private var showingAddCursor = false
     @State private var showingPixelEditor = false
+    @State private var isSaving = false
 
     init(cape: Cape) {
         _draft = State(initialValue: cape)
@@ -133,11 +134,11 @@ struct EditView: View {
             sliderRow(label: "Hot Spot X", value: cursor.hotSpotX, in: 0...Double(max(value.pointsWide, 1)), step: 0.5, format: "%.1f")
             sliderRow(label: "Hot Spot Y", value: cursor.hotSpotY, in: 0...Double(max(value.pointsHigh, 1)), step: 0.5, format: "%.1f")
             HStack(spacing: 24) {
-                Stepper("Points Wide: \(value.pointsWide)", value: cursor.pointsWide, in: 1...512)
-                Stepper("Points High: \(value.pointsHigh)", value: cursor.pointsHigh, in: 1...512)
+                Stepper("Points Wide: \(value.pointsWide)", value: cursor.pointsWide, in: 1...1024)
+                Stepper("Points High: \(value.pointsHigh)", value: cursor.pointsHigh, in: 1...1024)
             }
             HStack(spacing: 24) {
-                Stepper("Frames: \(value.frameCount)", value: cursor.frameCount, in: 1...24)
+                Stepper("Frames: \(value.frameCount)", value: cursor.frameCount, in: 1...Int(MCMaxFrameCount))
                 Text(value.representations.count == 1 ? "1 representation" : "\(value.representations.count) representations")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -159,8 +160,7 @@ struct EditView: View {
             RoundedRectangle(cornerRadius: 10)
                 .fill(Color.secondary.opacity(0.12))
             GeometryReader { geometry in
-                let imageSize = value.previewImage?.size
-                    ?? CGSize(width: max(value.pointsWide, 1), height: max(value.pointsHigh, 1))
+                let imageSize = CGSize(width: max(value.pointsWide, 1), height: max(value.pointsHigh, 1))
                 let fitted = fittedRect(imageSize: imageSize, in: geometry.size)
                 let fractionX = CGFloat(min(max(value.hotSpotX / Double(max(value.pointsWide, 1)), 0), 1))
                 let fractionY = CGFloat(min(max(value.hotSpotY / Double(max(value.pointsHigh, 1)), 0), 1))
@@ -239,30 +239,49 @@ struct EditView: View {
                 showingAddCursor = true
             }
             Spacer()
+            if isSaving {
+                ProgressView()
+                    .controlSize(.small)
+                Text("Saving\u{2026}")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Button("Cancel") {
                 dismiss()
             }
             .keyboardShortcut(.cancelAction)
+            .disabled(isSaving)
             Button("Save") {
                 save()
             }
             .keyboardShortcut(.defaultAction)
+            .disabled(isSaving)
         }
         .padding(12)
     }
 
     private func save() {
-        do {
-            try CursorLibrary.save(draft, to: draft.fileURL)
-        } catch {
-            state.alertMessage = error.localizedDescription
-            return
+        guard !isSaving else { return }
+        isSaving = true
+        let capeToSave = draft
+        let url = draft.fileURL
+        Task {
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    try CursorLibrary.save(capeToSave, to: url)
+                }.value
+            } catch {
+                state.alertMessage = error.localizedDescription
+                isSaving = false
+                return
+            }
+            let wasApplied = capeToSave.identifier == state.appliedIdentifier
+            state.reload()
+            if wasApplied {
+                _ = applyCapeAtPathReapply(url.path)
+            }
+            isSaving = false
+            dismiss()
         }
-        let wasApplied = draft.identifier == state.appliedIdentifier
-        state.reload()
-        if wasApplied {
-            _ = applyCapeAtPathReapply(draft.fileURL.path)
-        }
-        dismiss()
     }
 }

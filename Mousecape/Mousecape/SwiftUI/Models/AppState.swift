@@ -21,6 +21,8 @@ final class AppState: ObservableObject {
     @Published var darkCursorStem = ""
     @Published var launchHelperWithApp = true
     @Published var showMenuBarIcon = true
+    @Published var cursorShadow = false
+    @Published var padCursorCanvas = true
 
     init() {
         DirectoryLocations.ensureCapesDirectory()
@@ -82,6 +84,12 @@ final class AppState: ObservableObject {
         darkCursorStem = UserPreferences.darkCursor ?? ""
         launchHelperWithApp = UserPreferences.launchHelperWithApp
         showMenuBarIcon = UserPreferences.showMenuBarIcon
+        cursorShadow = UserPreferences.cursorShadow
+        if let padOverride = UserPreferences.padCursorCanvas {
+            padCursorCanvas = padOverride
+        } else {
+            padCursorCanvas = mcShouldPadCursorCanvasImpl()
+        }
         syncHelperRegistration(showErrors: false)
     }
 
@@ -112,6 +120,18 @@ final class AppState: ObservableObject {
     func setDarkCursorStem(_ value: String) {
         darkCursorStem = value
         UserPreferences.darkCursor = value.isEmpty ? nil : value
+    }
+
+    func setCursorShadow(_ value: Bool) {
+        cursorShadow = value
+        UserPreferences.cursorShadow = value
+        reapplyCurrent()
+    }
+
+    func setPadCursorCanvas(_ value: Bool) {
+        padCursorCanvas = value
+        UserPreferences.padCursorCanvas = value
+        reapplyCurrent()
     }
 
     func setLaunchHelper(_ value: Bool) {
@@ -446,7 +466,7 @@ final class AppState: ObservableObject {
         let data = try Data(contentsOf: url)
         let image: NSImage
         if url.pathExtension.lowercased() == "svg" {
-            guard let rendered = PixelImageIO.renderedImage(fromSVGData: data, maxDimension: 256) else {
+            guard let rendered = PixelImageIO.renderedImage(fromSVGData: data, maxDimension: 1024) else {
                 throw NSError(domain: "Mousecape", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not read SVG image."])
             }
             image = rendered
@@ -460,9 +480,9 @@ final class AppState: ObservableObject {
         }
 
         var points = image.size
-        if points.width > 128 {
-            let scaleFactor = 128 / points.width
-            points = NSSize(width: 128, height: points.height * scaleFactor)
+        if points.width > 1024 {
+            let scaleFactor = 1024 / points.width
+            points = NSSize(width: 1024, height: points.height * scaleFactor)
         }
         if points.width <= 0 || points.height <= 0 {
             points = NSSize(width: 32, height: 32)
@@ -482,8 +502,8 @@ final class AppState: ObservableObject {
                 frameDuration: 0,
                 hotSpotX: 0,
                 hotSpotY: 0,
-                pointsWide: max(1, Int(points.width.rounded())),
-                pointsHigh: max(1, Int(points.height.rounded())),
+                pointsWide: min(1024, max(1, Int(points.width.rounded()))),
+                pointsHigh: min(1024, max(1, Int(points.height.rounded()))),
                 representations: [pngData]
             )],
             fileURL: destination

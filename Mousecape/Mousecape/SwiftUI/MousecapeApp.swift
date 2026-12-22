@@ -11,6 +11,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
     }
 
+    func application(_ application: NSApplication, open urls: [URL]) {
+        NSApp.activate(ignoringOtherApps: true)
+        for window in NSApp.windows where window.canBecomeMain {
+            window.makeKeyAndOrderFront(nil)
+        }
+    }
+
     @objc private func openSettings() {
         DispatchQueue.main.async {
             MainActor.assumeIsolated { SettingsOpener.shared.request() }

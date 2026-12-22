@@ -311,7 +311,7 @@ func parseWindowsANI(_ data: Data) throws -> ParsedWindowsCursor {
             }
             var inner = chunkID == "LIST" ? bodyStart + 4 : bodyStart
             while inner + 8 <= bodyEnd {
-                if frameImages.count >= 100 { break }
+                if frameImages.count >= 512 { break }
                 let innerID = fourCC(inner)
                 let innerSize = le32(data, inner + 4)
                 if innerID == "icon" {
@@ -343,9 +343,9 @@ func parseWindowsANI(_ data: Data) throws -> ParsedWindowsCursor {
         let average = frameCount > 0 ? totalJiffies / frameCount : 0
         effectiveRates = Array(repeating: average > 0 ? average : 6, count: frameCount)
     }
-    if sourceImages.count > 24 {
-        sourceImages = Array(sourceImages.prefix(24))
-        effectiveRates = Array(effectiveRates.prefix(24))
+    if sourceImages.count > 512 {
+        sourceImages = Array(sourceImages.prefix(512))
+        effectiveRates = Array(effectiveRates.prefix(512))
     }
     func gcd(_ a: Int, _ b: Int) -> Int { b == 0 ? a : gcd(b, a % b) }
     var tick = effectiveRates.reduce(0, gcd)
@@ -354,7 +354,7 @@ func parseWindowsANI(_ data: Data) throws -> ParsedWindowsCursor {
         effectiveRates.map { max(1, ($0 + tickValue / 2) / tickValue) }
     }
     var frameRepeats = repeats(for: tick)
-    while frameRepeats.reduce(0, +) > 24 {
+    while frameRepeats.reduce(0, +) > 512 {
         tick *= 2
         frameRepeats = repeats(for: tick)
     }

@@ -81,11 +81,24 @@ public func restoreCursorForIdentifierImpl(_ ident: NSString) {
         mcLog("    Pristine restore: \(restoreIdent)")
         if done {
             let originalFrames = (pristine[MCCursorDictionaryFrameCountKey] as? NSNumber)?.uintValue ?? 0
-            // Static restore registers only the first frame.
             expectedFrameCount = originalFrames > 1 ? 1 : originalFrames
             restoredCape = pristine
         }
     }
+
+    let archiveURL = animationBackupURL(for: ident as String)
+    let archived = archiveURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+    let archivedCape = archived ? archiveURL.flatMap { readAnimationBackup(at: $0) } : nil
+    if !done, let archivedCape {
+        let success = applyCapeForIdentifier(archivedCape as! [AnyHashable: Any], restoreIdent as String, true, true)
+        mcLog("    Archived backup restore result: \(success ? "SUCCESS" : "FAILED")")
+        done = success
+        if done {
+            expectedFrameCount = (archivedCape[MCCursorDictionaryFrameCountKey] as? NSNumber)?.uintValue ?? 0
+            restoredCape = archivedCape
+        }
+    }
+
     if !done, let capeDict = cape as? NSDictionary, registered {
         let success = applyCapeForIdentifier(capeDict as! [AnyHashable: Any], restoreIdent as String, true, true)
         mcLog("    Backup restore result: \(success ? "SUCCESS" : "FAILED")")
@@ -105,22 +118,32 @@ public func restoreCursorForIdentifierImpl(_ ident: NSString) {
         }
     }
 
-    // Only delete a backup once the restored registration matches it.
     var verified = false
     if done, let restoredCape, let readback = capeWithIdentifierImpl(restoreIdent) {
+        let expectedFrames = expectedFrameCount
         let actualFrames = (readback[MCCursorDictionaryFrameCountKey] as? NSNumber)?.uintValue ?? 0
         let expectedInterval = (restoredCape[MCCursorDictionaryFrameDuratiomKey] as? NSNumber)?.doubleValue ?? 0
         let actualInterval = (readback[MCCursorDictionaryFrameDuratiomKey] as? NSNumber)?.doubleValue ?? 0
-        verified = expectedFrameCount == actualFrames && abs(actualInterval - expectedInterval) < 1e-6
-        mcLog("    Restore verification | status=\(verified ? "match" : "mismatch") expected_frames=\(expectedFrameCount) actual_frames=\(actualFrames) expected_interval=\(expectedInterval) actual_interval=\(actualInterval)")
+        verified = expectedFrames == actualFrames && abs(actualInterval - expectedInterval) < 1e-6
+        mcLog("    Restore verification | status=\(verified ? "match" : "mismatch") expected_frames=\(expectedFrames) actual_frames=\(actualFrames) expected_interval=\(expectedInterval) actual_interval=\(actualInterval)")
     } else if done {
         mcLog("    Restore verification | status=failed (readback unavailable)")
     }
 
-    if verified && registered {
-        withCString(ident) { _ = CGSRemoveRegisteredCursor(CGSMainConnectionID(), $0, true) }
-        mcLog("    Removed backup cursor")
-    } else if !verified && registered {
+    if verified {
+        if registered {
+            withCString(ident) { _ = CGSRemoveRegisteredCursor(CGSMainConnectionID(), $0, true) }
+            mcLog("    Removed backup cursor")
+        }
+        if archived, let archiveURL {
+            do {
+                try FileManager.default.removeItem(at: archiveURL)
+                mcLog("    Removed archived backup")
+            } catch {
+                mcLog("Failed to remove verified backup \(ident)")
+            }
+        }
+    } else if registered || archived {
         mcLog("    Kept backup cursor | reason=unverified-restore")
     }
 }

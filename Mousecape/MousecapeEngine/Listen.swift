@@ -13,7 +13,7 @@ private func withCString(_ s: NSString, _ body: (UnsafeMutablePointer<CChar>) ->
     arr.withUnsafeMutableBufferPointer { body($0.baseAddress!) }
 }
 
-private func mcLoginSessionIdentifier() -> String? {
+func mcLoginSessionIdentifier() -> String? {
     guard let raw = CGSCopyCurrentSessionDictionary() else { return nil }
     let dict = raw.takeRetainedValue() as NSDictionary
     if let uuid = dict["CGSSessionUniqueSessionUUID"] as? String, !uuid.isEmpty {
@@ -153,6 +153,7 @@ private func reapplySavedCape(trigger: String, user: String) -> Bool {
     let session = mcLoginSessionIdentifier()
     let isStartup = trigger == "helper-startup"
     let freshApply = isStartup && session != nil && !(session.map { mcLoginSessionWasHandled($0) } ?? false)
+    let sessionLabel = session ?? "(none)"
 
     guard let capePath else {
         if freshApply, let session { mcMarkLoginSessionHandled(session) }
@@ -163,10 +164,10 @@ private func reapplySavedCape(trigger: String, user: String) -> Bool {
     lastReappliedPath = capePath
     let success: Bool
     if freshApply {
-        mcLog("Fresh apply (\(trigger), session: \(session ?? "(none)")"))
+        mcLog("Fresh apply (\(trigger), session: \(sessionLabel))")
         success = applyCapeAtPathImpl(capePath as NSString)
     } else {
-        mcLog("Reapply (\(trigger), session: \(session ?? "(none)")"))
+        mcLog("Reapply (\(trigger), session: \(sessionLabel))")
         success = applyCapeAtPathReapplyImpl(capePath as NSString)
     }
     mcLog("Apply result: \(success ? "SUCCESS" : "FAILED")")

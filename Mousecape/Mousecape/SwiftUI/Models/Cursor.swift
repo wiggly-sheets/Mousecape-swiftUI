@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 
-struct CapeCursor: Identifiable, Hashable {
+struct CapeCursor: Identifiable, Hashable, Sendable {
     var identifier: String
     var displayName: String
     var frameCount: Int
@@ -20,7 +20,7 @@ struct CapeCursor: Identifiable, Hashable {
     }
 }
 
-struct Cape: Identifiable {
+struct Cape: Identifiable, Sendable {
     var name: String
     var identifier: String
     var author: String

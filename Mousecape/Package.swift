@@ -49,6 +49,9 @@ let package = Package(
             sources: [
                 "Globals.m",
                 "MCLoggerC.m",
+                "CursorCompositing.m",
+                "NativeCursorBridge.m",
+                "AdaptiveCursorIPC/AdaptiveCursorIPC.m",
             ],
             publicHeadersPath: ".",
             cSettings: [

@@ -147,8 +147,8 @@ struct AddCursorSheet: View {
 
             Stepper("Hot Spot X: \(imageHotSpotX, format: .number)", value: $imageHotSpotX, in: 0...Double(max(pointsWide, 1)), step: 0.5)
             Stepper("Hot Spot Y: \(imageHotSpotY, format: .number)", value: $imageHotSpotY, in: 0...Double(max(pointsHigh, 1)), step: 0.5)
-            Stepper("Points Wide: \(pointsWide)", value: $pointsWide, in: 1...512)
-            Stepper("Points High: \(pointsHigh)", value: $pointsHigh, in: 1...512)
+            Stepper("Points Wide: \(pointsWide)", value: $pointsWide, in: 1...1024)
+            Stepper("Points High: \(pointsHigh)", value: $pointsHigh, in: 1...1024)
         }
     }
 
@@ -182,7 +182,7 @@ struct AddCursorSheet: View {
 
         let image: NSImage
         if url.pathExtension.lowercased() == "svg" {
-            guard let rendered = PixelImageIO.renderedImage(fromSVGData: data, maxDimension: 256) else { return }
+            guard let rendered = PixelImageIO.renderedImage(fromSVGData: data, maxDimension: 1024) else { return }
             image = rendered
             imageData = PixelImageIO.pngData(from: rendered)
         } else {
@@ -195,10 +195,10 @@ struct AddCursorSheet: View {
         imageHotSpotY = 0
         let size = image.size
         if size.width > 0 {
-            pointsWide = min(512, max(1, Int(size.width.rounded())))
+            pointsWide = min(1024, max(1, Int(size.width.rounded())))
         }
         if size.height > 0 {
-            pointsHigh = min(512, max(1, Int(size.height.rounded())))
+            pointsHigh = min(1024, max(1, Int(size.height.rounded())))
         }
     }
 

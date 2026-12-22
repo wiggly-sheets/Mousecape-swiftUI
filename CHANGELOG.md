@@ -3,11 +3,18 @@
 ## [1.3.0] - 2026-12-21
 
 - Full Swift Package Manager build: the Xcode project is gone. `make test` builds the app, helper, both QuickLook extensions, and the `mousecloak` CLI from `Mousecape/Package.swift`; releases assemble the signed bundles in `scripts/release-build.sh`.
-- Ported the mousecloak engine from Objective-C to Swift behind the same C API (@_cdecl exports; Globals.m and MCLoggerC.m remain in C). Added a 25-test suite covering preferences, scale clamping, backup naming, the logger, and .cur/.ani import.
+- Ported the mousecloak engine from Objective-C to Swift behind the same C API (@_cdecl exports; Globals.m and MCLoggerC.m remain in C). Added a 27-test suite covering preferences, scale clamping, backup naming, the logger, and .cur/.ani import.
 - Brought in upstream v1.3 fixes: hide the pointer while applying or resetting cursors to reduce flicker; verify restored cursors before removing their backups and abort a fresh apply if any backup fails; rebuild cursor backups on the first helper start of a login session; repair the stale login item after app updates; clamp hotspots to the actual cursor size.
 - Cursor scale now only uses CoreGraphics and no longer writes the `com.apple.universalaccess` cursor size preference.
 - Quick Look and Finder thumbnails now accept Microsoft `.cur` and `.ani` files.
 - Corrected Windows cursor role mapping: `Busy`/`Wait` maps to the macOS spinning wait cursor, and `AppStarting`/`Working in Background` maps to the busy cursor.
+- Added optional cursor shadows in Settings > Advanced, composited during apply and off by default.
+- Added MacBook Neo canvas padding: pads small theme cursors to a 96x96 canvas while preserving the hotspot, enabled by default on MacBook Neo and configurable in Settings > Advanced.
+- Added adaptive native registration for full-frame cursor animations up to 512 frames, with a 24-frame compatibility fallback that preserves animation duration, session-scoped archival backups, restore verification, and helper capability prewarming.
+- Raised the import limit to 1024 pixels (up from 512); .cape creation and dumps now write binary plists, and the editor and Add Cursor sheet support up to 1024-point sizes and 512 frames.
+- Added background editor saves with a Saving… indicator and aligned hotspot previews for non-square cursors.
+- Added a Switch Cursor picker to the menu bar helper, including fresh/reapply handling, appearance slot updates, and IPC prewarming.
+- Opening a .cape file from Finder now brings the main window to the front.
 
 ## [1.2.1] - 2026-12-13
 

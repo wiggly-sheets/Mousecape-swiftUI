@@ -92,9 +92,18 @@ class HelperAppDelegate: NSObject, NSApplicationDelegate {
         // First launch: seed bundled themes into the user's cape library
         seedBundledThemesIfNeeded()
 
-        // Start session monitoring to keep cursors persistent
-        startSessionMonitor()
-        debugLog("Session monitor started")
+        // Prewarm full-frame IPC before the initial apply when the saved cape needs it.
+        let capabilityPrewarm = Task.detached(priority: .utility) {
+            if MCIPCachedRegistrationStatus() != nil { return }
+            guard let saved = appliedCapePathForUserImpl(NSUserName() as NSString),
+                  mcCapeContainsLongAnimationAtPathImpl(saved as NSString) else { return }
+            _ = MCIPCRegistrationStatus(false)
+        }
+        Task { @MainActor in
+            _ = await capabilityPrewarm.value
+            startSessionMonitor()
+            debugLog("Session monitor started")
+        }
 
         // Listen for menu bar visibility changes from main app
         DistributedNotificationCenter.default().addObserver(

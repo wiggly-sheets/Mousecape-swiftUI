@@ -15,6 +15,68 @@ private func shouldMirrorCursorType(_ identifier: String) -> Bool {
     return !noMirrorTypes.contains(identifier)
 }
 
+private let systemCursorFrameLimit: UInt = 24
+
+private func mcDownsampleImagesForCompatibility(_ images: [CGImage], fromCount: UInt, toCount: UInt) -> [CGImage]? {
+    var reduced: [CGImage] = []
+    reduced.reserveCapacity(images.count)
+    for (index, image) in images.enumerated() {
+        guard let downsampled = mcDownsampleSpriteSheetImageImpl(image, fromCount, toCount) else {
+            mcLog("Compatibility downsample failed | rep=\(index) from=\(fromCount) to=\(toCount)")
+            return nil
+        }
+        reduced.append(downsampled)
+    }
+    return reduced
+}
+
+private func imagesByPaddingCursorCanvas(_ images: [CGImage], frameCount: UInt, size: CGSize, paddedSize: CGSize) -> [CGImage]? {
+    guard frameCount >= 1, frameCount <= MCMaxFrameCount, !images.isEmpty,
+          size.width.isFinite, size.height.isFinite, size.width > 0, size.height > 0 else { return nil }
+    let frameCountInt = Int(frameCount)
+    var remainingPixels = 64 * 1024 * 1024
+    var dimensions: [(Int, Int)] = []
+    dimensions.reserveCapacity(images.count)
+    for image in images {
+        let width = image.width
+        let height = image.height
+        let frameHeight = height / frameCountInt
+        guard width > 0, frameHeight > 0, height % frameCountInt == 0 else { return nil }
+        let paddedWidth = (CGFloat(width) * (paddedSize.width / size.width)).rounded()
+        let paddedFrameHeight = (CGFloat(frameHeight) * (paddedSize.height / size.height)).rounded()
+        guard paddedWidth.isFinite, paddedFrameHeight.isFinite, paddedWidth >= 1, paddedFrameHeight >= 1 else { return nil }
+        let pixels = Int(paddedWidth) * Int(paddedFrameHeight) * frameCountInt
+        guard pixels <= remainingPixels else {
+            mcLog("Canvas padding skipped: \(Int(paddedWidth))x\(Int(paddedFrameHeight)) x \(frameCountInt) frames, \(remainingPixels) pixels remaining")
+            return nil
+        }
+        remainingPixels -= pixels
+        dimensions.append((Int(paddedWidth), Int(paddedFrameHeight)))
+    }
+    guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+    var paddedImages: [CGImage] = []
+    paddedImages.reserveCapacity(images.count)
+    for (index, image) in images.enumerated() {
+        let width = image.width
+        let height = image.height
+        let frameHeight = height / frameCountInt
+        let (outputWidth, outputFrameHeight) = dimensions[index]
+        let outputHeight = outputFrameHeight * frameCountInt
+        guard let ctx = CGContext(data: nil, width: outputWidth, height: outputHeight, bitsPerComponent: 8, bytesPerRow: 0, space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.clear(CGRect(x: 0, y: 0, width: outputWidth, height: outputHeight))
+        ctx.interpolationQuality = .none
+        var drewAll = true
+        for frameIndex in 0..<frameCountInt {
+            guard let frame = image.cropping(to: CGRect(x: 0, y: frameIndex * frameHeight, width: width, height: frameHeight)) else { drewAll = false; break }
+            let y = outputHeight - frameIndex * outputFrameHeight - frameHeight
+            ctx.draw(frame, in: CGRect(x: 0, y: CGFloat(y), width: CGFloat(width), height: CGFloat(frameHeight)))
+        }
+        guard drewAll, let padded = ctx.makeImage() else { return nil }
+        paddedImages.append(padded)
+    }
+    return paddedImages.count == images.count ? paddedImages : nil
+}
+
 private func mcRegisterImagesForCursorName(frameCount: UInt, frameDuration: CGFloat, hotSpot: CGPoint, size: CGSize, images: [CGImage], name: String) -> Bool {
     let cid = CGSMainConnectionID()
     mcLog("--- Registering cursor ---")
@@ -52,31 +114,90 @@ private func mcRegisterImagesForCursorName(frameCount: UInt, frameDuration: CGFl
         mcLog("\u{1b}[33m  Hot spot was out of bounds, clamped to (\(hotSpot.x), \(hotSpot.y))\u{1b}[0m")
     }
 
-    mcLog("  Calling CGSRegisterCursorWithImages...")
+    var frameCount = frameCount
+    var frameDuration = frameDuration
+    var images = images
+    let requestedFrameCount = frameCount
+    let requestedDuration = frameDuration
     var seed: Int32 = 0
-    let err = name.withCString { cName in
-        CGSRegisterCursorWithImages(cid, UnsafeMutablePointer(mutating: cName), true, true, size, hotSpot, frameCount, frameDuration, images as CFArray, &seed)
+    var err: CGError = CGError(rawValue: 0)!
+    if frameCount > systemCursorFrameLimit {
+        mcLog("  Calling native full-frame IPC...")
+        err = name.withCString { cName in
+            MCIPCRegister(cid, cName, true, true, size, hotSpot, frameCount, frameDuration, images.map { $0 as Any }, &seed)
+        }
+        if err.rawValue != 0 {
+            mcLog("  Full-frame registration failed (CGError=\(err.rawValue)); retrying compatibility path")
+            if let reduced = mcDownsampleImagesForCompatibility(images, fromCount: requestedFrameCount, toCount: systemCursorFrameLimit) {
+                frameCount = systemCursorFrameLimit
+                frameDuration = requestedDuration * CGFloat(requestedFrameCount) / CGFloat(systemCursorFrameLimit)
+                images = reduced
+                seed = 0
+                err = name.withCString { cName in
+                    CGSRegisterCursorWithImages(cid, UnsafeMutablePointer(mutating: cName), true, true, size, hotSpot, frameCount, frameDuration, images as CFArray, &seed)
+                }
+            }
+        }
+    } else {
+        mcLog("  Calling CGSRegisterCursorWithImages...")
+        err = name.withCString { cName in
+            CGSRegisterCursorWithImages(cid, UnsafeMutablePointer(mutating: cName), true, true, size, hotSpot, frameCount, frameDuration, images as CFArray, &seed)
+        }
     }
     mcLog("  Result: \(err.rawValue == 0 ? "SUCCESS" : "FAILED") (CGError=\(err.rawValue), seed=\(seed))")
     return err.rawValue == 0
 }
 
 @_cdecl("applyCursorForIdentifier")
-public func applyCursorForIdentifierImpl(_ frameCount: UInt, _ frameDuration: CGFloat, _ hotSpot: CGPoint, _ size: CGSize, _ images: NSArray, _ ident: NSString, _ repeatCount: UInt) -> Bool {
+public func applyCursorForIdentifierImpl(_ frameCountIn: UInt, _ frameDurationIn: CGFloat, _ hotSpotIn: CGPoint, _ sizeIn: CGSize, _ images: NSArray, _ ident: NSString, _ repeatCount: UInt, _ applyShadow: Bool) -> Bool {
     let identStr = ident as String
     mcLog("=== applyCursorForIdentifier ===")
     mcLog("  Identifier: \(identStr)")
-    if frameCount > MCMaxFrameCount || frameCount < 1 {
+    if frameCountIn > MCMaxFrameCount || frameCountIn < 1 {
         mcLog("\u{1b}[1m\u{1b}[31mFrame count of \(identStr) out of range [1...\(MCMaxFrameCount)]")
         return false
     }
 
-    // Special handling for Arrow on newer macOS where the underlying name may have changed.
+    var frameCount = frameCountIn
+    var frameDuration = frameDurationIn
+    var hotSpot = hotSpotIn
+    var size = sizeIn
+    var cgImages: [CGImage] = images.map { $0 as! CGImage }
     let isArrow = identStr == "com.apple.coregraphics.Arrow" || identStr == "com.apple.coregraphics.ArrowCtx"
     let isIBeam = identStr == "com.apple.coregraphics.IBeam" || identStr == "com.apple.coregraphics.IBeamXOR"
     mcLog("  Is Arrow: \(isArrow ? "YES" : "NO"), Is IBeam: \(isIBeam ? "YES" : "NO")")
 
-    let cgImages: [CGImage] = images.map { $0 as! CGImage }
+    if frameCount > systemCursorFrameLimit && !MCIPCSupportsLongAnimations() {
+        mcLog("Full-frame fallback | cursor=\(identStr) status=begin reason=\(MCIPCRegistrationStatus(false)) stored_frames=\(frameCount) target_frames=\(systemCursorFrameLimit)")
+        guard let reduced = mcDownsampleImagesForCompatibility(cgImages, fromCount: frameCount, toCount: systemCursorFrameLimit) else {
+            mcLog("Full-frame fallback | cursor=\(identStr) status=failed stage=downsample")
+            return false
+        }
+        frameDuration *= CGFloat(frameCount) / CGFloat(systemCursorFrameLimit)
+        frameCount = systemCursorFrameLimit
+        cgImages = reduced
+    }
+
+    if applyShadow {
+        var shadowedSize = size
+        var shadowedHotSpot = hotSpot
+        if let shadowed = MCShadowImagesAndAdjust(cgImages.map { $0 as Any }, frameCount, size, &shadowedSize, &shadowedHotSpot) {
+            let shadowImages = shadowed.compactMap { item -> CGImage? in
+                guard CFGetTypeID(item as CFTypeRef) == CGImage.typeID else { return nil }
+                return item as! CGImage
+            }
+            if shadowImages.count == shadowed.count {
+                cgImages = shadowImages
+                size = shadowedSize
+                hotSpot = shadowedHotSpot
+                mcLog("  Shadow compositing applied for \(identStr) (size \(size.width)x\(size.height), hotspot \(hotSpot.x),\(hotSpot.y))")
+            } else {
+                mcLog("  Shadow compositing skipped for \(identStr) - invalid output")
+            }
+        } else {
+            mcLog("  Shadow compositing skipped for \(identStr) - registering unshadowed")
+        }
+    }
 
     if isArrow {
         var anySuccess = false
@@ -223,7 +344,17 @@ public func applyCapeForIdentifierImpl(_ cursor: NSDictionary, _ identifier: NSS
         applyFrameCount = 1
     }
 
-    return applyCursorForIdentifierImpl(applyFrameCount, frameDuration?.doubleValue ?? 0, hotSpot, size, images as NSArray, identifier, 0)
+    let applyShadow = !restore && ((mcDefaultImpl(MCPreferencesCursorShadowKey as NSString) as? NSNumber)?.boolValue ?? false)
+    let minimumCanvas: CGFloat = 96.0
+    if !restore && mcShouldPadCursorCanvasImpl() && (size.width < minimumCanvas || size.height < minimumCanvas) {
+        let paddedSize = CGSize(width: max(size.width, minimumCanvas), height: max(size.height, minimumCanvas))
+        if let padded = imagesByPaddingCursorCanvas(images, frameCount: applyFrameCount, size: size, paddedSize: paddedSize),
+           applyCursorForIdentifierImpl(applyFrameCount, frameDuration?.doubleValue ?? 0, hotSpot, paddedSize, padded as NSArray, identifier, 0, applyShadow) {
+            return true
+        }
+        mcLog("Cursor canvas padding failed for \(identStr); using the original canvas")
+    }
+    return applyCursorForIdentifierImpl(applyFrameCount, frameDuration?.doubleValue ?? 0, hotSpot, size, images as NSArray, identifier, 0, applyShadow)
 }
 
 // Internal implementation with reapply mode support.
@@ -267,6 +398,7 @@ private func applyCapeInternal(_ dictionary: NSDictionary, _ isReapply: Bool) ->
     var successCount = 0
     var skippedCount = 0
     var failedCount = 0
+    var preparedLongAnimations = false
 
     for (key, _) in cursors as! [AnyHashable: Any] {
         let cape = cursors[key] as? NSDictionary ?? [:]
@@ -280,6 +412,13 @@ private func applyCapeInternal(_ dictionary: NSDictionary, _ isReapply: Bool) ->
             continue
         }
 
+        if animateOnApply,
+           let cursorFrameCount = cape[MCCursorDictionaryFrameCountKey] as? NSNumber,
+           cursorFrameCount.uintValue > systemCursorFrameLimit,
+           !preparedLongAnimations {
+            MCIPCPrepareForLongAnimations()
+            preparedLongAnimations = true
+        }
         let success = applyCapeForIdentifierImpl(cape, keyStr as NSString, false, animateOnApply)
         if !success {
             mcLog("\u{1b}[33m  Failed to apply cursor \(keyStr) - continuing with remaining cursors...\u{1b}[0m")
@@ -362,4 +501,18 @@ public func applyCapeAtPathImpl(_ path: NSString) -> Bool {
 @_cdecl("applyCapeAtPathReapply")
 public func applyCapeAtPathReapplyImpl(_ path: NSString) -> Bool {
     applyCapeAtPathCommon(path: path, reapply: true)
+}
+
+@_cdecl("MCCapeContainsLongAnimationAtPath")
+public func mcCapeContainsLongAnimationAtPathImpl(_ path: NSString?) -> Bool {
+    guard let path, path.length > 0, let dictionary = NSDictionary(contentsOfFile: path as String),
+          let cursors = dictionary[MCCursorDictionaryCursorsKey] as? NSDictionary else { return false }
+    for value in cursors.allValues {
+        if let cape = value as? NSDictionary,
+           let frameCount = cape[MCCursorDictionaryFrameCountKey] as? NSNumber,
+           frameCount.uintValue > systemCursorFrameLimit {
+            return true
+        }
+    }
+    return false
 }

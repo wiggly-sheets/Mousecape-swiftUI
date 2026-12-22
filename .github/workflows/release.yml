@@ -10,7 +10,7 @@ permissions:
 jobs:
   release:
     name: Build & Release
-    runs-on: xcode-27
+    runs-on: macos-26-intel
     timeout-minutes: 60
     permissions:
       contents: write
@@ -21,9 +21,12 @@ jobs:
 
       - name: Select Xcode
         run: |
-          xcode="$(find /Applications -maxdepth 1 -name 'Xcode_27*.app' -print 2>/dev/null | sort -V | tail -1)"
+          xcode="$(find /Applications -maxdepth 1 \( -name 'Xcode_27*.app' -o -name 'Xcode_26*.app' \) -print 2>/dev/null | sort -V | tail -1)"
           if [ -z "$xcode" ]; then
-            echo "::error::no Xcode 27 installation on this runner"
+            xcode="$(find /Applications -maxdepth 1 -name 'Xcode*.app' -print 2>/dev/null | sort -V | tail -1)"
+          fi
+          if [ -z "$xcode" ]; then
+            echo "::error::no Xcode installation found on this runner"
             ls /Applications
             exit 1
           fi

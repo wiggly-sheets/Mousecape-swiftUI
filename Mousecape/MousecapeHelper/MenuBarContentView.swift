@@ -10,13 +10,27 @@ import SwiftUI
 import AppKit
 import Combine
 
+nonisolated struct MenuBarCape: Identifiable, Hashable, Sendable {
+    let identifier: String
+    let name: String
+    let path: String
+
+    var id: String { identifier }
+}
+
 // Observable state manager for cursor name
 @MainActor
 class CursorState: ObservableObject {
     @Published var currentCapeName: String = ""
+    @Published var currentCapeIdentifier: String?
+    @Published var installedCapes: [MenuBarCape] = []
+    @Published var applyingCapeIdentifier: String?
     @Published var appearanceCursorsEnabled: Bool = false
     private var observer: NSObjectProtocol?
     private var cfObserverContext: UnsafeMutableRawPointer?
+    private var refreshTask: Task<Void, Never>?
+    private var applyToken = 0
+    private let domain = "com.sdmj76.Mousecape" as CFString
 
     init() {
         // Store observer context for CFNotificationCenter
@@ -70,27 +84,45 @@ class CursorState: ObservableObject {
 
     func refresh() {
         // Use CFPreferences API with kCFPreferencesAnyHost (same as main app)
+        CFPreferencesSynchronize(domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
         let value = CFPreferencesCopyValue(
             "MCAppliedCursor" as CFString,
-            "com.sdmj76.Mousecape" as CFString,
+            domain,
             kCFPreferencesCurrentUser,
             kCFPreferencesAnyHost
         )
 
         if let capeIdentifier = value as? String {
-            // Extract cape name from identifier
-            let components = capeIdentifier.split(separator: ".")
-            if let lastName = components.last {
-                currentCapeName = String(lastName)
+            currentCapeIdentifier = capeIdentifier
+            if let cape = installedCapes.first(where: { $0.identifier == capeIdentifier }) {
+                currentCapeName = cape.name
             } else {
-                currentCapeName = capeIdentifier
+                currentCapeName = Self.displayName(fromIdentifier: capeIdentifier)
             }
         } else {
+            currentCapeIdentifier = nil
             currentCapeName = ""
         }
 
-        let domain = "com.sdmj76.Mousecape" as CFString
         appearanceCursorsEnabled = (CFPreferencesCopyValue("MCAppearanceCursorsEnabled" as CFString, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? NSNumber)?.boolValue ?? false
+
+        refreshTask?.cancel()
+        refreshTask = Task { [weak self] in
+            let capes = await Task.detached(priority: .utility) {
+                Self.loadInstalledCapes()
+            }.value
+            guard let self, !Task.isCancelled else { return }
+            if self.installedCapes != capes {
+                self.installedCapes = capes
+            }
+            if let id = self.currentCapeIdentifier {
+                if let cape = capes.first(where: { $0.identifier == id }) {
+                    self.currentCapeName = cape.name
+                } else {
+                    self.currentCapeName = Self.displayName(fromIdentifier: id)
+                }
+            }
+        }
     }
 
     func setAppearanceCursorsEnabled(_ enabled: Bool) {
@@ -98,6 +130,90 @@ class CursorState: ObservableObject {
         appearanceCursorsEnabled = enabled
     }
 
+    func applyCape(_ cape: MenuBarCape) {
+        applyToken += 1
+        let token = applyToken
+        applyingCapeIdentifier = cape.identifier
+
+        Task { @MainActor [weak self] in
+            await Task.detached(priority: .utility) {
+                guard mcCapeContainsLongAnimationAtPathImpl(cape.path as NSString) else { return }
+                if MCIPCachedRegistrationStatus() == nil {
+                    _ = MCIPCRegistrationStatus(false)
+                }
+            }.value
+
+            guard let self, self.applyToken == token else { return }
+            let current = CFPreferencesCopyValue(
+                "MCAppliedCursor" as CFString,
+                self.domain,
+                kCFPreferencesCurrentUser,
+                kCFPreferencesAnyHost
+            ) as? String
+
+            let success: Bool
+            if current == cape.identifier {
+                success = applyCapeAtPathReapplyImpl(cape.path as NSString)
+            } else {
+                success = applyCapeAtPathImpl(cape.path as NSString)
+            }
+            self.applyingCapeIdentifier = nil
+
+            if success {
+                self.updateAppearanceBindingsIfNeeded(for: cape)
+                self.currentCapeIdentifier = cape.identifier
+                self.currentCapeName = cape.name
+            } else {
+                debugLog("Failed to apply cape from menu bar: \(cape.path)")
+            }
+            self.refresh()
+        }
+    }
+
+    private func updateAppearanceBindingsIfNeeded(for cape: MenuBarCape) {
+        guard appearanceCursorsEnabled else { return }
+        MCSetPreferenceValue(cape.identifier as NSString, "MCBaseCursor")
+        let isDark = UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark"
+            || NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        MCSetPreferenceValue(cape.identifier as NSString, isDark ? "MCDarkCursor" : "MCLightCursor")
+    }
+
+    func resetCursors() {
+        applyToken += 1
+        applyingCapeIdentifier = nil
+        ResetCursorsToDefault()
+        currentCapeIdentifier = nil
+        currentCapeName = ""
+        refresh()
+    }
+
+    nonisolated static func loadInstalledCapes() -> [MenuBarCape] {
+        let fm = FileManager.default
+        guard let capesDir = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("Mousecape", isDirectory: true)
+            .appendingPathComponent("capes", isDirectory: true),
+              let urls = try? fm.contentsOfDirectory(at: capesDir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+        else { return [] }
+
+        var capes: [MenuBarCape] = []
+        for url in urls where url.pathExtension.lowercased() == "cape" {
+            let identifier = url.deletingPathExtension().lastPathComponent
+            var name: String?
+            if let dict = NSDictionary(contentsOf: url),
+               let raw = dict["CapeName"] as? String {
+                let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty { name = trimmed }
+            }
+            capes.append(MenuBarCape(identifier: identifier,
+                                     name: name ?? displayName(fromIdentifier: identifier),
+                                     path: url.path))
+        }
+        return capes.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    nonisolated static func displayName(fromIdentifier identifier: String) -> String {
+        identifier.split(separator: ".").last.map(String.init) ?? identifier
+    }
 }
 
 /// Copies themes bundled in the main app (Contents/Resources/BundledThemes)
@@ -160,6 +276,36 @@ struct MenuBarContentView: View {
                 Divider()
             }
 
+            Menu(String(localized: "Switch Cursor")) {
+                if cursorState.installedCapes.isEmpty {
+                    Text(String(localized: "No Capes"))
+                } else {
+                    ForEach(cursorState.installedCapes) { cape in
+                        Toggle(isOn: Binding(
+                            get: { cursorState.currentCapeIdentifier == cape.identifier },
+                            set: { _ in cursorState.applyCape(cape) }
+                        )) {
+                            Text(cape.name)
+                        }
+                        .disabled(cursorState.applyingCapeIdentifier == cape.identifier)
+                    }
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 2)
+
+            if let applying = cursorState.applyingCapeIdentifier {
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text(String(localized: "Applying \(applying)…"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 2)
+            }
+
             Divider()
 
             Toggle(String(localized: "Separate Light & Dark Cursors"), isOn: Binding(
@@ -184,7 +330,7 @@ struct MenuBarContentView: View {
             }
             .keyboardShortcut("o", modifiers: .command)
 
-            Button(String(localized: "Settings\u{2026}")) {
+            Button(String(localized: "Settings…")) {
                 openSettings()
             }
             .keyboardShortcut(",", modifiers: .command)
@@ -231,9 +377,7 @@ struct MenuBarContentView: View {
     }
 
     private func resetCursors() {
-        ResetCursorsToDefault()
-        cursorState.currentCapeName = "" // Clear display
-        cursorState.refresh() // Refresh after reset
+        cursorState.resetCursors()
     }
 }
 

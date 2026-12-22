@@ -49,5 +49,41 @@ import Testing
         #expect(MCPreferencesDarkCursorKey == "MCDarkCursor")
         #expect(MCPreferencesAppearanceCursorsEnabledKey == "MCAppearanceCursorsEnabled")
         #expect(MCPreferencesBaseCursorKey == "MCBaseCursor")
+        #expect(MCPreferencesCursorShadowKey == "MCCursorShadow")
+        #expect(MCPreferencesPadCursorCanvasKey == "MCPadCursorCanvas")
+    }
+
+    @Test func padCanvasOverride() {
+        let user = (kCFPreferencesCurrentUser as NSString) as String
+        let host = (kCFPreferencesAnyHost as NSString) as String
+        defer { MCSetDefaultFor(nil, MCPreferencesPadCursorCanvasKey, user, host) }
+
+        MCSetDefaultFor(NSNumber(value: true), MCPreferencesPadCursorCanvasKey, user, host)
+        #expect(eventually { mcShouldPadCursorCanvasImpl() == true })
+        MCSetDefaultFor(NSNumber(value: false), MCPreferencesPadCursorCanvasKey, user, host)
+        #expect(eventually { mcShouldPadCursorCanvasImpl() == false })
+    }
+
+    @Test func longAnimationDetection() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("MousecapeTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        func writeCape(_ name: String, frameCount: Int?) throws -> String {
+            var arrow: [String: Any] = [:]
+            if let frameCount { arrow["FrameCount"] = frameCount }
+            let cape: [String: Any] = ["Cursors": ["com.apple.coregraphics.Arrow": arrow]]
+            let url = dir.appendingPathComponent(name)
+            let data = try PropertyListSerialization.data(fromPropertyList: cape, format: .binary, options: 0)
+            try data.write(to: url)
+            return url.path
+        }
+
+        let long = try writeCape("long.cape", frameCount: 25)
+        let short = try writeCape("short.cape", frameCount: 24)
+        #expect(mcCapeContainsLongAnimationAtPathImpl(long as NSString))
+        #expect(!mcCapeContainsLongAnimationAtPathImpl(short as NSString))
+        #expect(!mcCapeContainsLongAnimationAtPathImpl((dir.path + "/missing.cape") as NSString))
     }
 }

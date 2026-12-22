@@ -78,6 +78,30 @@ struct SettingsView: View {
                 }
             }
 
+            Section("Advanced") {
+                Toggle(
+                    "Cursor Shadow",
+                    isOn: Binding(
+                        get: { state.cursorShadow },
+                        set: { state.setCursorShadow($0) }
+                    )
+                )
+                Text("Adds a subtle drop shadow to applied cursors.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Toggle(
+                    "Pad Cursor Canvas",
+                    isOn: Binding(
+                        get: { state.padCursorCanvas },
+                        set: { state.setPadCursorCanvas($0) }
+                    )
+                )
+                Text("Pads small cursors to a 96\u{00D7}96 canvas (on by default on MacBook Neo).")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Library") {
                 LabeledContent("Capes Folder") {
                     Text(DirectoryLocations.capesDirectory.path)

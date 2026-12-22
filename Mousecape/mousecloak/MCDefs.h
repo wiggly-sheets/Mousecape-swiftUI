@@ -11,6 +11,7 @@
 
 #import <AppKit/AppKit.h>
 #import "MCLogger.h"
+#import "AdaptiveCursorIPC/AdaptiveCursorIPC.h"
 
 // In DEBUG mode, use file logging; in Release mode, use stdout only
 #ifdef DEBUG
@@ -49,7 +50,7 @@ typedef NS_ENUM(NSInteger, MCErrorCode) {
     MCErrorMultipleCursorIdentifiersCode = -101,
 
     // Validation errors
-    MCErrorFrameCountExceededCode = -200,    // Frame count exceeds 24
+    MCErrorFrameCountExceededCode = -200,    // Frame count exceeds 512
     MCErrorHotspotOutOfBoundsCode = -201     // Hotspot position out of cursor bounds
 };
 
@@ -57,8 +58,8 @@ typedef NS_ENUM(NSInteger, MCErrorCode) {
 extern const CGFloat   MCMaxHotspotValue;  // Maximum hotspot coordinate value (31.99)
 
 // Cursor import limits
-extern const NSUInteger MCMaxFrameCount;   // Maximum animation frame count (24)
-extern const NSInteger  MCMaxImportSize;   // Maximum import image size in pixels (512)
+extern const NSUInteger MCMaxFrameCount;   // Maximum animation frame count (512)
+extern const NSInteger  MCMaxImportSize;   // Maximum import image size in pixels (1024)
 
 extern const CGFloat   MCCursorCreatorVersion;
 extern const CGFloat   MCCursorParserVersion;
@@ -94,6 +95,12 @@ extern NSDictionary * _Nullable capeWithIdentifier(NSString *identifier);
 extern void CGImageWriteToFile(CGImageRef image, CFStringRef path);
 extern NSData * _Nullable tiffDataForImage(id image);
 extern NSString *MMGet(NSString *prompt);
+
+/// Serialize a property list and write it to disk as a binary plist (.cape format).
+extern BOOL MCWriteBinaryPlist(NSDictionary *plist, NSString *path, BOOL atomically);
+
+/// Composite a drop shadow around each cursor representation, expanding the canvas.
+extern NSArray<id> * _Nullable MCShadowImagesAndAdjust(NSArray<id> *images, NSUInteger frameCount, CGSize pointSize, CGSize * _Nullable outSize, CGPoint * _Nullable outHotSpot);
 
 extern CGError MCIsCursorRegistered(CGSConnectionID cid, char *cursorName, bool *registered);
 extern BOOL MCCursorIsPointer(NSString *identifier);

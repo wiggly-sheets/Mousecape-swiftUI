@@ -17,10 +17,13 @@ enum UserPreferences {
     static let showMenuBarIconKey = "showMenuBarIcon"
     static let baseCursorKey = "MCBaseCursor"
     static let seededBundledThemesKey = "MCSeededBundledThemes"
+    static let cursorShadowKey = "MCCursorShadow"
+    static let padCursorCanvasKey = "MCPadCursorCanvas"
     static let helperLoginItemBuildFingerprintKey = "helperLoginItemBuildFingerprint"
 
     private static let notifiedKeys: Set<String> = [
         appliedCursorKey, lightCursorKey, darkCursorKey, appearanceCursorsEnabledKey,
+        cursorShadowKey, padCursorCanvasKey,
     ]
 
     static func value(forKey key: String) -> Any? {
@@ -120,5 +123,18 @@ enum UserPreferences {
     static var helperLoginItemBuildFingerprint: String? {
         get { string(forKey: helperLoginItemBuildFingerprintKey) }
         set { setValue(newValue, forKey: helperLoginItemBuildFingerprintKey) }
+    }
+
+    static var cursorShadow: Bool {
+        get { bool(forKey: cursorShadowKey) }
+        set { setValue(newValue, forKey: cursorShadowKey) }
+    }
+
+    static var padCursorCanvas: Bool? {
+        get {
+            guard let raw = value(forKey: padCursorCanvasKey) else { return nil }
+            return (raw as? Bool) ?? (raw as? NSNumber)?.boolValue
+        }
+        set { setValue(newValue.map(NSNumber.init(value:)), forKey: padCursorCanvasKey) }
     }
 }

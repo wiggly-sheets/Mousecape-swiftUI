@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 
 // Re-export the remaining C engine module so existing importers of
 // MousecapeEngine keep seeing the header declarations (the API contract)
@@ -44,4 +45,22 @@ public func mcSetDefaultForImpl(_ value: AnyObject?, _ key: NSString, _ user: NS
         mcLog("Posted Darwin notification: com.sdmj76.Mousecape.preferencesChanged")
         #endif
     }
+}
+
+@_cdecl("MCShouldPadCursorCanvas")
+public func mcShouldPadCursorCanvasImpl() -> Bool {
+    if let override = mcDefaultImpl(MCPreferencesPadCursorCanvasKey as NSString) as? NSNumber {
+        return override.boolValue
+    }
+    struct Cache {
+        static let modelDefault: Bool = {
+            var model = [CChar](repeating: 0, count: 128)
+            var size = model.count - 1
+            if sysctlbyname("hw.model", &model, &size, nil, 0) == 0 {
+                return String(cString: model) == "Mac17,5"
+            }
+            return false
+        }()
+    }
+    return Cache.modelDefault
 }

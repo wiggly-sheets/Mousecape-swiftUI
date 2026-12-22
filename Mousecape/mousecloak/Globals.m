@@ -13,6 +13,8 @@ NSString *MCPreferencesDarkCursorKey             = @"MCDarkCursor";
 NSString *MCPreferencesAppearanceCursorsEnabledKey = @"MCAppearanceCursorsEnabled";
 NSString *MCPreferencesBaseCursorKey             = @"MCBaseCursor";
 NSString *MCPreferencesLastStartupSessionKey    = @"MCLastStartupSession";
+NSString *MCPreferencesCursorShadowKey          = @"MCCursorShadow";
+NSString *MCPreferencesPadCursorCanvasKey       = @"MCPadCursorCanvas";
 
 NSString *defaultCursors[] = {
     @"com.apple.coregraphics.Arrow",
@@ -32,8 +34,8 @@ NSString *MCErrorDomain = @"com.sdmj76.mousecape.error";
 NSDictionary *cursorNameMap = nil;
 
 const CGFloat   MCMaxHotspotValue                    = 31.99;
-const NSUInteger MCMaxFrameCount                     = 24;
-const NSInteger  MCMaxImportSize                     = 512;
+const NSUInteger MCMaxFrameCount                     = 512;
+const NSInteger  MCMaxImportSize                     = 1024;
 const CGFloat   MCCursorCreatorVersion               = 2.0;
 const CGFloat   MCCursorParserVersion                = 2.0;
 

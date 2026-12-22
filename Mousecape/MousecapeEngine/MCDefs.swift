@@ -251,3 +251,15 @@ public func mcDownsampleSpriteSheetImageImpl(_ spriteSheet: CGImage, _ fromCount
 
     return ctx.makeImage()
 }
+
+@_cdecl("MCWriteBinaryPlist")
+public func mcWriteBinaryPlistImpl(_ plist: NSDictionary, _ path: NSString, _ atomically: Bool) -> Bool {
+    do {
+        let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0)
+        try data.write(to: URL(fileURLWithPath: path as String), options: atomically ? .atomic : [])
+        return true
+    } catch {
+        mcLog("\u{1b}[1m\u{1b}[31mFailed to serialize cape as binary plist\u{1b}[0m")
+        return false
+    }
+}
