@@ -324,7 +324,7 @@ extension MousecloakCLI {
 
 private func printHeader(suppressCopyright: Bool) {
     #if DEBUG
-    MCLoggerInit()
+    mcLoggerInitImpl()
     print("=== mousecloak CLI Started ===")
     #endif
 

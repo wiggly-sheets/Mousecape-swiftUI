@@ -72,7 +72,7 @@ class HelperAppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Initialize logging
         #if DEBUG
-        MCLoggerInit()
+        mcLoggerInitImpl()
         #endif
         debugLog("MousecapeHelper started")
 
@@ -123,7 +123,7 @@ class HelperAppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         debugLog("MousecapeHelper terminating")
         #if DEBUG
-        MCLoggerClose()
+        mcLoggerCloseImpl()
         #endif
     }
 }
