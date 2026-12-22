@@ -49,6 +49,10 @@ func makeCUR(png: Data, hotX: UInt16, hotY: UInt16) -> Data {
     @Test func roleIdentifierMapping() {
         #expect(windowsCursorIdentifier(forRoleOrStem: "Alternate") == "com.apple.coregraphics.Arrow")
         #expect(windowsCursorIdentifier(forRoleOrStem: "Diagonal 2") == "com.apple.cursor.30")
+        #expect(windowsCursorIdentifier(forRoleOrStem: "Busy") == "com.apple.coregraphics.Wait")
+        #expect(windowsCursorIdentifier(forRoleOrStem: "Wait") == "com.apple.coregraphics.Wait")
+        #expect(windowsCursorIdentifier(forRoleOrStem: "AppStarting") == "com.apple.cursor.4")
+        #expect(windowsCursorIdentifier(forRoleOrStem: "Working in Background") == "com.apple.cursor.4")
         #expect(windowsCursorIdentifier(forRoleOrStem: "definitely-not-a-role") == nil)
     }
 

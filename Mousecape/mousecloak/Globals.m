@@ -12,6 +12,7 @@ NSString *MCPreferencesLightCursorKey            = @"MCLightCursor";
 NSString *MCPreferencesDarkCursorKey             = @"MCDarkCursor";
 NSString *MCPreferencesAppearanceCursorsEnabledKey = @"MCAppearanceCursorsEnabled";
 NSString *MCPreferencesBaseCursorKey             = @"MCBaseCursor";
+NSString *MCPreferencesLastStartupSessionKey    = @"MCLastStartupSession";
 
 NSString *defaultCursors[] = {
     @"com.apple.coregraphics.Arrow",

@@ -2,6 +2,7 @@ import AppKit
 import MousecapeEngine
 import Combine
 import Foundation
+import Security
 import ServiceManagement
 import UniformTypeIdentifiers
 
@@ -116,7 +117,7 @@ final class AppState: ObservableObject {
     func setLaunchHelper(_ value: Bool) {
         launchHelperWithApp = value
         UserPreferences.launchHelperWithApp = value
-        syncHelperRegistration(showErrors: true)
+        syncHelperRegistration(showErrors: true, userInitiated: true)
     }
 
     func setShowMenuBarIcon(_ value: Bool) {
@@ -128,15 +129,61 @@ final class AppState: ObservableObject {
         )
     }
 
-    private func syncHelperRegistration(showErrors: Bool) {
+    private static func codeCDHash(at url: URL) -> String? {
+        var staticCode: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(url as CFURL, SecCSFlags(), &staticCode) == errSecSuccess,
+              let staticCode else { return nil }
+        var information: CFDictionary?
+        guard SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &information) == errSecSuccess,
+              let info = information as? [String: Any],
+              let hash = info[kSecCodeInfoUnique as String] as? Data else { return nil }
+        return hash.map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func helperBuildFingerprint() -> String? {
+        let appURL = Bundle.main.bundleURL
+        let helperURL = appURL.appendingPathComponent("Contents/Library/LoginItems/MousecapeHelper.app")
+        guard let appHash = Self.codeCDHash(at: appURL),
+              let helperHash = Self.codeCDHash(at: helperURL) else { return nil }
+        return "\(appURL.path)|\(appHash)|\(helperHash)"
+    }
+
+    private func syncHelperRegistration(showErrors: Bool, userInitiated: Bool = false) {
         let service = SMAppService.loginItem(identifier: "com.sdmj76.MousecapeHelper")
+        let currentFingerprint = helperBuildFingerprint()
+        let storedFingerprint = UserPreferences.helperLoginItemBuildFingerprint
+
         do {
             if launchHelperWithApp {
+                if storedFingerprint != nil, currentFingerprint != storedFingerprint {
+                    // Ad-hoc builds change CDHash; SMAppService pins the old one.
+                    try service.unregister()
+                    try service.register()
+                    if let currentFingerprint {
+                        UserPreferences.helperLoginItemBuildFingerprint = currentFingerprint
+                    }
+                    return
+                }
+
+                if !userInitiated, storedFingerprint != nil,
+                   service.status == .notRegistered || service.status == .notFound {
+                    launchHelperWithApp = false
+                    UserPreferences.launchHelperWithApp = false
+                    UserPreferences.helperLoginItemBuildFingerprint = nil
+                    return
+                }
+
                 if service.status != .enabled {
                     try service.register()
                 }
+                if let currentFingerprint {
+                    UserPreferences.helperLoginItemBuildFingerprint = currentFingerprint
+                }
             } else {
-                try service.unregister()
+                if service.status != .notRegistered && service.status != .notFound {
+                    try service.unregister()
+                }
+                UserPreferences.helperLoginItemBuildFingerprint = nil
             }
         } catch {
             if showErrors {

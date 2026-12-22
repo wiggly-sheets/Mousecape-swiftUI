@@ -17,6 +17,7 @@ enum UserPreferences {
     static let showMenuBarIconKey = "showMenuBarIcon"
     static let baseCursorKey = "MCBaseCursor"
     static let seededBundledThemesKey = "MCSeededBundledThemes"
+    static let helperLoginItemBuildFingerprintKey = "helperLoginItemBuildFingerprint"
 
     private static let notifiedKeys: Set<String> = [
         appliedCursorKey, lightCursorKey, darkCursorKey, appearanceCursorsEnabledKey,
@@ -114,5 +115,10 @@ enum UserPreferences {
     static var showMenuBarIcon: Bool {
         get { bool(forKey: showMenuBarIconKey, defaultValue: true) }
         set { setValue(newValue, forKey: showMenuBarIconKey) }
+    }
+
+    static var helperLoginItemBuildFingerprint: String? {
+        get { string(forKey: helperLoginItemBuildFingerprintKey) }
+        set { setValue(newValue, forKey: helperLoginItemBuildFingerprintKey) }
     }
 }

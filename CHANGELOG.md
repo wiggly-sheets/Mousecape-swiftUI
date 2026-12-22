@@ -1,9 +1,13 @@
 # Changelog
 
-## [Unreleased]
+## [1.3.0] - 2026-12-21
 
 - Full Swift Package Manager build: the Xcode project is gone. `make test` builds the app, helper, both QuickLook extensions, and the `mousecloak` CLI from `Mousecape/Package.swift`; releases assemble the signed bundles in `scripts/release-build.sh`.
 - Ported the mousecloak engine from Objective-C to Swift behind the same C API (@_cdecl exports; Globals.m and MCLoggerC.m remain in C). Added a 25-test suite covering preferences, scale clamping, backup naming, the logger, and .cur/.ani import.
+- Brought in upstream v1.3 fixes: hide the pointer while applying or resetting cursors to reduce flicker; verify restored cursors before removing their backups and abort a fresh apply if any backup fails; rebuild cursor backups on the first helper start of a login session; repair the stale login item after app updates; clamp hotspots to the actual cursor size.
+- Cursor scale now only uses CoreGraphics and no longer writes the `com.apple.universalaccess` cursor size preference.
+- Quick Look and Finder thumbnails now accept Microsoft `.cur` and `.ani` files.
+- Corrected Windows cursor role mapping: `Busy`/`Wait` maps to the macOS spinning wait cursor, and `AppStarting`/`Working in Background` maps to the busy cursor.
 
 ## [1.2.1] - 2026-12-13
 

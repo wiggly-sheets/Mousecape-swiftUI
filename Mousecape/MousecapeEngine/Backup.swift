@@ -17,7 +17,7 @@ func backupStringForIdentifier(_ identifier: String) -> String {
 }
 
 @_cdecl("backupCursorForIdentifier")
-public func backupCursorForIdentifierImpl(_ ident: NSString) {
+public func backupCursorForIdentifierImpl(_ ident: NSString) -> Bool {
     mcLog("  Backing up: \(ident)")
 
     if !ident.hasPrefix("com.apple.cursor") {
@@ -25,7 +25,7 @@ public func backupCursorForIdentifierImpl(_ ident: NSString) {
         withCString(ident) { mcIsCursorRegisteredImpl(CGSMainConnectionID(), $0, &registered) }
         if !registered {
             mcLog("    Skipped - cursor not registered")
-            return
+            return true
         }
     }
 
@@ -35,12 +35,12 @@ public func backupCursorForIdentifierImpl(_ ident: NSString) {
 
     if backupRegistered {
         mcLog("    Skipped - backup already exists")
-        return
+        return true
     }
 
     guard var cape = capeWithIdentifierImpl(ident) else {
         mcLog("    Skipped - no cursor data available")
-        return
+        return true
     }
 
     // System cursors like Wait (beach ball) may have >24 frames,
@@ -73,14 +73,19 @@ public func backupCursorForIdentifierImpl(_ ident: NSString) {
 
     let success = applyCapeForIdentifier(cape as! [AnyHashable: Any], backupIdent as String, true, true)
     mcLog("    Backup result: \(success ? "SUCCESS" : "FAILED")")
+    return success
 }
 
 @_cdecl("backupAllCursors")
-public func backupAllCursorsImpl() {
+public func backupAllCursorsImpl() -> Bool {
     mcLog("=== backupAllCursors ===")
     mcLog("--- Backing up all cursors ---")
+    var allSucceeded = true
     mcEnumerateAllCursorIdentifiersImpl { name in
-        backupCursorForIdentifierImpl(name)
+        if !backupCursorForIdentifierImpl(name) {
+            allSucceeded = false
+        }
     }
-    mcLog("=== backupAllCursors complete ===")
+    mcLog("=== backupAllCursors complete (success: \(allSucceeded ? "YES" : "NO")) ===")
+    return allSucceeded
 }

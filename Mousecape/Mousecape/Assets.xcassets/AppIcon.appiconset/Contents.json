@@ -2,13 +2,13 @@
   "images": [
     {
       "size": "16x16",
-      "idiom": "macosx",
+      "idiom": "mac",
       "filename": "icon_16x16_1x.png",
       "scale": "1x"
     },
     {
       "size": "16x16",
-      "idiom": "macosx",
+      "idiom": "mac",
       "appearances": [
         {
           "appearance": "luminosity",
@@ -20,13 +20,13 @@
     },
     {
       "size": "16x16",
-      "idiom": "macosx",
+      "idiom": "mac",
       "filename": "icon_16x16_2x.png",
       "scale": "2x"
     },
     {
       "size": "16x16",
-      "idiom": "macosx",
+      "idiom": "mac",
       "appearances": [
         {
           "appearance": "luminosity",
@@ -38,13 +38,13 @@
     },
     {
       "size": "32x32",
-      "idiom": "macosx",
+      "idiom": "mac",
       "filename": "icon_32x32_1x.png",
       "scale": "1x"
     },
     {
       "size": "32x32",
-      "idiom": "macosx",
+      "idiom": "mac",
       "appearances": [
         {
           "appearance": "luminosity",
@@ -56,13 +56,13 @@
     },
     {
       "size": "32x32",
-      "idiom": "macosx",
+      "idiom": "mac",
       "filename": "icon_32x32_2x.png",
       "scale": "2x"
     },
     {
       "size": "32x32",
-      "idiom": "macosx",
+      "idiom": "mac",
       "appearances": [
         {
           "appearance": "luminosity",
@@ -74,13 +74,13 @@
     },
     {
       "size": "128x128",
-      "idiom": "macosx",
+      "idiom": "mac",
       "filename": "icon_128x128_1x.png",
       "scale": "1x"
     },
     {
       "size": "128x128",
-      "idiom": "macosx",
+      "idiom": "mac",
       "appearances": [
         {
           "appearance": "luminosity",
@@ -92,13 +92,13 @@
     },
     {
       "size": "128x128",
-      "idiom": "macosx",
+      "idiom": "mac",
       "filename": "icon_128x128_2x.png",
       "scale": "2x"
     },
     {
       "size": "128x128",
-      "idiom": "macosx",
+      "idiom": "mac",
       "appearances": [
         {
           "appearance": "luminosity",
@@ -110,13 +110,13 @@
     },
     {
       "size": "256x256",
-      "idiom": "macosx",
+      "idiom": "mac",
       "filename": "icon_256x256_1x.png",
       "scale": "1x"
     },
     {
       "size": "256x256",
-      "idiom": "macosx",
+      "idiom": "mac",
       "appearances": [
         {
           "appearance": "luminosity",
@@ -128,13 +128,13 @@
     },
     {
       "size": "256x256",
-      "idiom": "macosx",
+      "idiom": "mac",
       "filename": "icon_256x256_2x.png",
       "scale": "2x"
     },
     {
       "size": "256x256",
-      "idiom": "macosx",
+      "idiom": "mac",
       "appearances": [
         {
           "appearance": "luminosity",
@@ -146,13 +146,13 @@
     },
     {
       "size": "512x512",
-      "idiom": "macosx",
+      "idiom": "mac",
       "filename": "icon_512x512_1x.png",
       "scale": "1x"
     },
     {
       "size": "512x512",
-      "idiom": "macosx",
+      "idiom": "mac",
       "appearances": [
         {
           "appearance": "luminosity",
@@ -164,13 +164,13 @@
     },
     {
       "size": "512x512",
-      "idiom": "macosx",
+      "idiom": "mac",
       "filename": "icon_512x512_2x.png",
       "scale": "2x"
     },
     {
       "size": "512x512",
-      "idiom": "macosx",
+      "idiom": "mac",
       "appearances": [
         {
           "appearance": "luminosity",

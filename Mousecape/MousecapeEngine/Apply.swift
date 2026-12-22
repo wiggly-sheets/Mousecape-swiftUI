@@ -37,15 +37,15 @@ private func mcRegisterImagesForCursorName(frameCount: UInt, frameDuration: CGFl
     if hotSpot.x < 0 {
         hotSpot.x = 0
         clamped = true
-    } else if hotSpot.x > CGFloat(MCMaxHotspotValue) {
-        hotSpot.x = CGFloat(MCMaxHotspotValue)
+    } else if size.width > 0 && hotSpot.x >= size.width {
+        hotSpot.x = size.width - 1
         clamped = true
     }
     if hotSpot.y < 0 {
         hotSpot.y = 0
         clamped = true
-    } else if hotSpot.y > CGFloat(MCMaxHotspotValue) {
-        hotSpot.y = CGFloat(MCMaxHotspotValue)
+    } else if size.height > 0 && hotSpot.y >= size.height {
+        hotSpot.y = size.height - 1
         clamped = true
     }
     if clamped {
@@ -228,6 +228,9 @@ public func applyCapeForIdentifierImpl(_ cursor: NSDictionary, _ identifier: NSS
 
 // Internal implementation with reapply mode support.
 private func applyCapeInternal(_ dictionary: NSDictionary, _ isReapply: Bool) -> Bool {
+    let cid = CGSMainConnectionID()
+    let hidden = CGSHideCursor(cid).rawValue == 0
+    defer { if hidden { CGSShowCursor(cid) } }
     let cursors = dictionary[MCCursorDictionaryCursorsKey] as? NSDictionary ?? [:]
     let name = dictionary[MCCursorDictionaryCapeNameKey] as? String ?? ""
     let version = dictionary[MCCursorDictionaryCapeVersionKey] as? NSNumber
@@ -250,9 +253,12 @@ private func applyCapeInternal(_ dictionary: NSDictionary, _ isReapply: Bool) ->
 
     if !isReapply {
         mcLog("--- Calling resetAllCursors ---")
-        resetAllCursorsImpl()
+        resetAllCursorsWhileHiddenImpl()
         mcLog("--- Calling backupAllCursors ---")
-        backupAllCursorsImpl()
+        if !backupAllCursorsImpl() {
+            mcLog("Aborting fresh apply because a cursor could not be backed up")
+            return false
+        }
     } else {
         mcLog("--- Skipping reset/backup (reapply mode) ---")
     }

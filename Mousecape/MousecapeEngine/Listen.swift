@@ -8,6 +8,42 @@ private func mcStringPref(_ key: String) -> String? {
     return value as? String
 }
 
+private func withCString(_ s: NSString, _ body: (UnsafeMutablePointer<CChar>) -> Void) {
+    var arr = (s as String).utf8CString
+    arr.withUnsafeMutableBufferPointer { body($0.baseAddress!) }
+}
+
+private func mcLoginSessionIdentifier() -> String? {
+    guard let raw = CGSCopyCurrentSessionDictionary() else { return nil }
+    let dict = raw.takeRetainedValue() as NSDictionary
+    if let uuid = dict["CGSSessionUniqueSessionUUID"] as? String, !uuid.isEmpty {
+        return uuid
+    }
+    if let audit = dict["kCGSSessionAuditIDKey"] as? NSNumber {
+        return "audit-\(audit)"
+    }
+    if let security = dict["kSCSecuritySessionID"] as? NSNumber {
+        return "security-\(security)"
+    }
+    return nil
+}
+
+private func mcLoginSessionWasHandled(_ session: String) -> Bool {
+    return (mcDefaultImpl(MCPreferencesLastStartupSessionKey as NSString) as? String) == session
+}
+
+private func mcMarkLoginSessionHandled(_ session: String) {
+    mcSetDefaultForImpl(session as NSString, MCPreferencesLastStartupSessionKey as NSString, NSString(string: kCFPreferencesCurrentUser), NSString(string: kCFPreferencesAnyHost))
+    CFPreferencesSynchronize(mcDomain as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+}
+
+private func mcSystemBackupExists() -> Bool {
+    let backupIdent = backupStringForIdentifierImpl("com.apple.coregraphics.Arrow")
+    var registered = false
+    withCString(backupIdent) { _ = mcIsCursorRegisteredImpl(CGSMainConnectionID(), $0, &registered) }
+    return registered
+}
+
 private func mcIsUsableIdentifier(_ ident: String?) -> Bool {
     guard let ident, !ident.isEmpty else { return false }
     return !ident.contains("/") && !ident.contains("..")
@@ -52,6 +88,8 @@ private func reapplyCurrentUserCape() {
         lastReappliedPath = capePath
         let success = applyCapeAtPathReapplyImpl(capePath as NSString)
         mcLog("Reapply result: \(success ? "SUCCESS" : "FAILED")")
+    } else if capePath == nil {
+        lastReappliedPath = nil
     }
     setCursorScaleImpl(defaultCursorScaleImpl())
 }
@@ -109,6 +147,59 @@ public func appliedCapePathForUserImpl(_ user: NSString) -> String? {
     return capePath
 }
 
+@discardableResult
+private func reapplySavedCape(trigger: String, user: String) -> Bool {
+    let capePath = appliedCapePathForUserImpl(user as NSString)
+    let session = mcLoginSessionIdentifier()
+    let isStartup = trigger == "helper-startup"
+    let freshApply = isStartup && session != nil && !(session.map { mcLoginSessionWasHandled($0) } ?? false)
+
+    guard let capePath else {
+        if freshApply, let session { mcMarkLoginSessionHandled(session) }
+        mcLog("Apply (\(trigger)): no cape configured")
+        return false
+    }
+
+    lastReappliedPath = capePath
+    let success: Bool
+    if freshApply {
+        mcLog("Fresh apply (\(trigger), session: \(session ?? "(none)")"))
+        success = applyCapeAtPathImpl(capePath as NSString)
+    } else {
+        mcLog("Reapply (\(trigger), session: \(session ?? "(none)")"))
+        success = applyCapeAtPathReapplyImpl(capePath as NSString)
+    }
+    mcLog("Apply result: \(success ? "SUCCESS" : "FAILED")")
+
+    if freshApply, let session {
+        let backupExists = mcSystemBackupExists()
+        if success && backupExists {
+            mcMarkLoginSessionHandled(session)
+        } else {
+            mcLog("Login session not marked handled (success: \(success ? "YES" : "NO"), backup: \(backupExists ? "YES" : "NO"))")
+        }
+    }
+    return success
+}
+
+@discardableResult
+private func reapplyForConsoleUserChange(_ user: String) -> Bool {
+    let session = mcLoginSessionIdentifier()
+    let stored = mcDefaultImpl(MCPreferencesLastStartupSessionKey as NSString) as? String
+    if appliedCapePathForUserImpl(user as NSString) != nil, let session, stored != session {
+        if !mcSystemBackupExists() {
+            let backupSuccess = backupAllCursorsImpl()
+            mcLog("Console user change: backupAllCursors \(backupSuccess ? "SUCCESS" : "FAILED")")
+        }
+        if mcSystemBackupExists() {
+            mcMarkLoginSessionHandled(session)
+        } else {
+            mcLog("Console user change: no system backup; leaving login session unhandled")
+        }
+    }
+    return reapplySavedCape(trigger: "console-user-change", user: user)
+}
+
 @_cdecl("UserSpaceChanged")
 public func userSpaceChanged(store: SCDynamicStore?, changedKeys: CFArray?, info: UnsafeMutableRawPointer?) {
     mcLog("========================================")
@@ -129,10 +220,8 @@ public func userSpaceChanged(store: SCDynamicStore?, changedKeys: CFArray?, info
     mcLog("\u{1b}[1m\u{1b}[32mUser Space Changed to \(currentConsoleUser!), applying cape...\u{1b}[0m")
     mcLog("Cape path: \(appliedPath ?? "(none)")")
 
-    // Only attempt to apply if there's a valid cape path
-    if let appliedPath {
-        let success = applyCapeAtPathReapplyImpl(appliedPath as NSString)
-        mcLog("Apply result: \(success ? "SUCCESS" : "FAILED")")
+    if appliedPath != nil {
+        let success = reapplyForConsoleUserChange(currentConsoleUser!)
         if !success {
             mcLog("\u{1b}[1m\u{1b}[31mApplication of cape failed\u{1b}[0m")
         }
@@ -269,10 +358,11 @@ public func startSessionMonitorImpl() {
     let rls = SCDynamicStoreCreateRunLoopSource(nil, store, 0)!
     mcLog("\u{1b}[1m\u{1b}[36mListening for User changes\u{1b}[0m")
 
-    // Apply the cape for the user on load (if configured)
+    // Apply the cape for the user on load (if configured). First helper start
+    // of a login session does a fresh apply to rebuild backups; restarts reapply.
     let initialCapePath = appliedCapePathForUserImpl(NSUserName() as NSString)
-    if let initialCapePath {
-        let applySuccess = applyCapeAtPathReapplyImpl(initialCapePath as NSString)
+    if initialCapePath != nil {
+        let applySuccess = reapplySavedCape(trigger: "helper-startup", user: NSUserName())
         mcLog("Initial apply result: \(applySuccess ? "SUCCESS" : "FAILED")")
     } else {
         mcLog("No cape configured - running in standby mode")

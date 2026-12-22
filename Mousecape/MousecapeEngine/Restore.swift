@@ -74,14 +74,26 @@ public func restoreCursorForIdentifierImpl(_ ident: NSString) {
     }
 
     var done = false
+    var restoredCape: NSDictionary?
+    var expectedFrameCount: UInt = 0
     if let pristine {
         done = applyCapeForIdentifier(pristine as! [AnyHashable: Any], restoreIdent as String, true, false)
         mcLog("    Pristine restore: \(restoreIdent)")
+        if done {
+            let originalFrames = (pristine[MCCursorDictionaryFrameCountKey] as? NSNumber)?.uintValue ?? 0
+            // Static restore registers only the first frame.
+            expectedFrameCount = originalFrames > 1 ? 1 : originalFrames
+            restoredCape = pristine
+        }
     }
     if !done, let capeDict = cape as? NSDictionary, registered {
         let success = applyCapeForIdentifier(capeDict as! [AnyHashable: Any], restoreIdent as String, true, true)
         mcLog("    Backup restore result: \(success ? "SUCCESS" : "FAILED")")
         done = success
+        if done {
+            expectedFrameCount = (capeDict[MCCursorDictionaryFrameCountKey] as? NSNumber)?.uintValue ?? 0
+            restoredCape = capeDict
+        }
     }
     if !done {
         var removeErr = CGError(rawValue: 0)
@@ -93,12 +105,35 @@ public func restoreCursorForIdentifierImpl(_ ident: NSString) {
         }
     }
 
-    withCString(ident) { _ = CGSRemoveRegisteredCursor(CGSMainConnectionID(), $0, true) }
-    mcLog("    Removed backup cursor")
+    // Only delete a backup once the restored registration matches it.
+    var verified = false
+    if done, let restoredCape, let readback = capeWithIdentifierImpl(restoreIdent) {
+        let actualFrames = (readback[MCCursorDictionaryFrameCountKey] as? NSNumber)?.uintValue ?? 0
+        let expectedInterval = (restoredCape[MCCursorDictionaryFrameDuratiomKey] as? NSNumber)?.doubleValue ?? 0
+        let actualInterval = (readback[MCCursorDictionaryFrameDuratiomKey] as? NSNumber)?.doubleValue ?? 0
+        verified = expectedFrameCount == actualFrames && abs(actualInterval - expectedInterval) < 1e-6
+        mcLog("    Restore verification | status=\(verified ? "match" : "mismatch") expected_frames=\(expectedFrameCount) actual_frames=\(actualFrames) expected_interval=\(expectedInterval) actual_interval=\(actualInterval)")
+    } else if done {
+        mcLog("    Restore verification | status=failed (readback unavailable)")
+    }
+
+    if verified && registered {
+        withCString(ident) { _ = CGSRemoveRegisteredCursor(CGSMainConnectionID(), $0, true) }
+        mcLog("    Removed backup cursor")
+    } else if !verified && registered {
+        mcLog("    Kept backup cursor | reason=unverified-restore")
+    }
 }
 
 @_cdecl("resetAllCursors")
 public func resetAllCursorsImpl() {
+    let cid = CGSMainConnectionID()
+    let hidden = CGSHideCursor(cid).rawValue == 0
+    defer { if hidden { CGSShowCursor(cid) } }
+    resetAllCursorsWhileHiddenImpl()
+}
+
+func resetAllCursorsWhileHiddenImpl() {
     mcLog("=== resetAllCursors ===")
 
     var originalScale: Float = 0

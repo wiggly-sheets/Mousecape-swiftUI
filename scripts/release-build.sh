@@ -71,13 +71,13 @@ build_one() {
   cp -R "$spmres"/*.lproj "$res/"
   cp -R "$spmres"/*.lproj "$helper/Contents/Resources/"
 
-  actool "$pkg/$APP_NAME/Assets.xcassets" --compile "$res" \
-    --output-partial-info-plist "$res/actool-partial.plist" \
+  actool "$pkg/$APP_NAME/Assets.xcassets" --compile "$ROOT/$res" \
+    --output-partial-info-plist "$ROOT/$res/actool-partial.plist" \
     --platform macosx --minimum-deployment-target 14.0 --target-device mac \
     --app-icon AppIcon --include-all-app-icons >/dev/null
   rm -f "$res/actool-partial.plist"
-  actool "$pkg/$APP_NAME/Assets.xcassets" --compile "$helper/Contents/Resources" \
-    --output-partial-info-plist "$helper/Contents/Resources/actool-partial.plist" \
+  actool "$pkg/$APP_NAME/Assets.xcassets" --compile "$ROOT/$helper/Contents/Resources" \
+    --output-partial-info-plist "$ROOT/$helper/Contents/Resources/actool-partial.plist" \
     --platform macosx --minimum-deployment-target 14.0 --target-device mac >/dev/null
   rm -f "$helper/Contents/Resources/actool-partial.plist"
 

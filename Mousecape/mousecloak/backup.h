@@ -14,8 +14,8 @@
 NS_ASSUME_NONNULL_BEGIN
 
 extern NSString *backupStringForIdentifier(NSString *identifier);
-extern void backupCursorForIdentifier(NSString *ident);
-extern void backupAllCursors(void);
+extern BOOL backupCursorForIdentifier(NSString *ident);
+extern BOOL backupAllCursors(void);
 
 NS_ASSUME_NONNULL_END
 
