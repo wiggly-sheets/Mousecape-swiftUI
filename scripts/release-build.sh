@@ -68,8 +68,36 @@ build_one() {
 
   # Compiled Localizable.strings from the SwiftPM app resource bundle.
   local spmres="$bin/${APP_NAME}_${APP_NAME}.bundle/Contents/Resources"
-  cp -R "$spmres"/*.lproj "$res/"
-  cp -R "$spmres"/*.lproj "$helper/Contents/Resources/"
+  local lproj_dirs=()
+  local lproj_tmp=""
+  if [[ -d "$spmres" ]]; then
+    shopt -s nullglob
+    lproj_dirs=("$spmres"/*.lproj)
+    shopt -u nullglob
+  fi
+  if (( ${#lproj_dirs[@]} == 0 )); then
+    while IFS= read -r -d '' dir; do
+      lproj_dirs+=("$dir")
+    done < <(find "$bin" -type d -name '*.lproj' -print0 2>/dev/null)
+  fi
+  if (( ${#lproj_dirs[@]} == 0 )) && command -v xcrun >/dev/null && xcrun --find xcstringstool >/dev/null 2>&1; then
+    local strings_tmp="$RELEASE_DIR/lproj-$arch"
+    rm -rf "$strings_tmp"
+    mkdir -p "$strings_tmp"
+    xcrun xcstringstool compile "$pkg/$APP_NAME/Localizable.xcstrings" --output-directory "$strings_tmp" >/dev/null
+    while IFS= read -r -d '' dir; do
+      lproj_dirs+=("$dir")
+    done < <(find "$strings_tmp" -type d -name '*.lproj' -print0)
+    lproj_tmp="$strings_tmp"
+  fi
+  if (( ${#lproj_dirs[@]} == 0 )); then
+    die "no compiled .lproj localizations found for $APP_NAME"
+  fi
+  cp -R "${lproj_dirs[@]}" "$res/"
+  cp -R "${lproj_dirs[@]}" "$helper/Contents/Resources/"
+  if [[ -n "$lproj_tmp" ]]; then
+    rm -rf "$lproj_tmp"
+  fi
 
   actool "$pkg/$APP_NAME/Assets.xcassets" --compile "$ROOT/$res" \
     --output-partial-info-plist "$ROOT/$res/actool-partial.plist" \
