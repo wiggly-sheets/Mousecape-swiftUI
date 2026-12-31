@@ -5,7 +5,7 @@ INSTALL_DIR ?= /Applications
 .PHONY: test release-artifacts verify install
 
 test:
-	swift build --package-path Mousecape
+	swift build --package-path Mousecape -Xlinker -platform_version -Xlinker macos -Xlinker 14.0 -Xlinker "$$(xcrun --show-sdk-version)"
 
 release-artifacts:
 	./scripts/release-build.sh build "$(VERSION)"

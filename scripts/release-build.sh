@@ -11,6 +11,7 @@ VERSION="${2:-}"
 APP_NAME="Mousecape"
 PACKAGE="Mousecape"
 RELEASE_DIR="release"
+MIN_MACOS_VERSION="14.0"
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -38,8 +39,14 @@ build_one() {
   local res="$app/Contents/Resources"
 
   echo "== $arch: swift build =="
+  local sdk_version
+  sdk_version="$(xcrun --show-sdk-version)"
+  # Xcode 27's SwiftPM records the deployment target as the linked SDK in
+  # LC_BUILD_VERSION. macOS gates Liquid Glass and other modern controls on
+  # that field, so pass the real SDK version to the linker explicitly.
+  local sdk_linker_flags=(-Xlinker -platform_version -Xlinker macos -Xlinker "$MIN_MACOS_VERSION" -Xlinker "$sdk_version")
   # Build first: --show-bin-path alone does not compile anything.
-  swift build --package-path "$pkg" -c release --arch "$arch" >/dev/null
+  swift build --package-path "$pkg" -c release --arch "$arch" "${sdk_linker_flags[@]}" >/dev/null
   local bin
   bin="$(swift build --package-path "$pkg" -c release --arch "$arch" --show-bin-path)"
 
@@ -64,6 +71,19 @@ build_one() {
 
   cp "$bin/MousecapeQuickLookThumbnail" "$appex_t/Contents/MacOS/MousecapeQuickLookThumbnail"
   cp "$pkg/MousecapeQuickLookThumbnail/Info.plist" "$appex_t/Contents/Info.plist"
+
+  for binary in \
+    "$app/Contents/MacOS/$APP_NAME" \
+    "$app/Contents/MacOS/mousecloak" \
+    "$helper/Contents/MacOS/MousecapeHelper" \
+    "$appex_q/Contents/MacOS/MousecapeQuickLook" \
+    "$appex_t/Contents/MacOS/MousecapeQuickLookThumbnail"; do
+    stamp="$(xcrun vtool -show-build "$binary")"
+    built_minos="$(awk '/^[[:space:]]*minos / {print $2; exit}' <<<"$stamp")"
+    built_sdk="$(awk '/^[[:space:]]*sdk / {print $2; exit}' <<<"$stamp")"
+    [[ "$built_minos" == "$MIN_MACOS_VERSION" ]] || die "$binary records minos $built_minos, expected $MIN_MACOS_VERSION"
+    [[ "$built_sdk" == "$sdk_version" ]] || die "$binary records SDK $built_sdk, expected $sdk_version"
+  done
   cp -R "$pkg"/MousecapeQuickLookThumbnail/*.lproj "$appex_t/Contents/Resources/"
 
   # Compiled Localizable.strings from the SwiftPM app resource bundle.
@@ -101,12 +121,12 @@ build_one() {
 
   actool "$pkg/$APP_NAME/Assets.xcassets" --compile "$ROOT/$res" \
     --output-partial-info-plist "$ROOT/$res/actool-partial.plist" \
-    --platform macosx --minimum-deployment-target 14.0 --target-device mac \
+    --platform macosx --minimum-deployment-target "$MIN_MACOS_VERSION" --target-device mac \
     --app-icon AppIcon --include-all-app-icons >/dev/null
   rm -f "$res/actool-partial.plist"
   actool "$pkg/$APP_NAME/Assets.xcassets" --compile "$ROOT/$helper/Contents/Resources" \
     --output-partial-info-plist "$ROOT/$helper/Contents/Resources/actool-partial.plist" \
-    --platform macosx --minimum-deployment-target 14.0 --target-device mac >/dev/null
+    --platform macosx --minimum-deployment-target "$MIN_MACOS_VERSION" --target-device mac >/dev/null
   rm -f "$helper/Contents/Resources/actool-partial.plist"
 
   cp -R "$pkg/BundledThemes" "$res/"
