@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -65,6 +66,9 @@ struct MainView: View {
         }
         .onOpenURL { url in
             state.handleOpen(url)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            state.refreshPointerColorState()
         }
         .sheet(isPresented: $showingStore) {
             StoreView()

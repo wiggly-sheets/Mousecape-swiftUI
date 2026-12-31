@@ -23,12 +23,14 @@ final class AppState: ObservableObject {
     @Published var showMenuBarIcon = true
     @Published var cursorShadow = false
     @Published var padCursorCanvas = true
+    @Published private(set) var pointerColorCustomized = false
 
     init() {
         DirectoryLocations.ensureCapesDirectory()
         seedBundledThemes()
         reload()
         refreshPreferences()
+        refreshPointerColorState()
     }
 
     // MARK: - Library
@@ -91,6 +93,14 @@ final class AppState: ObservableObject {
             padCursorCanvas = mcShouldPadCursorCanvasImpl()
         }
         syncHelperRegistration(showErrors: false)
+    }
+
+    func refreshPointerColorState() {
+        pointerColorCustomized = SystemPointerPreferences.isPointerColorCustomized
+    }
+
+    func openPointerColorSettings() {
+        NSWorkspace.shared.open(SystemPointerPreferences.settingsURL)
     }
 
     func setScale(_ value: Double) {

@@ -22,6 +22,10 @@ struct HomeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                if state.pointerColorCustomized {
+                    pointerColorWarning
+                }
+
                 HStack(alignment: .top, spacing: 20) {
                     previewBox
                     VStack(alignment: .leading, spacing: 6) {
@@ -101,6 +105,30 @@ struct HomeView: View {
         } message: {
             Text("This removes the cape file from your library.")
         }
+    }
+
+    private var pointerColorWarning: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Pointer colour customisation is overriding Mousecape")
+                    .font(.callout.weight(.semibold))
+                Text("macOS is using a custom pointer colour, which overrides cape artwork in most apps and can make cursors appear only over the Dock. Reset Pointer Fill Colour and Pointer Outline Colour to Default in Accessibility \u{203A} Display to use the cape everywhere.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Open Accessibility Display\u{2026}") {
+                    state.openPointerColorSettings()
+                }
+                .controlSize(.small)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.orange.opacity(0.12)))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.orange.opacity(0.35)))
     }
 
     private var metaLine: String {
