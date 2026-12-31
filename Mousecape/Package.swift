@@ -166,6 +166,7 @@ let package = Package(
                 "MCLoggerTests.swift",
                 "CursorImportTests.swift",
                 "WindowsCursorParserTests.swift",
+                "RepresentationDecodingTests.swift",
                 "Shared/CursorImport.swift",
                 "Shared/WindowsCursorParser.swift",
             ],

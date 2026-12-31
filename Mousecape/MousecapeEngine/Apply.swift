@@ -17,6 +17,18 @@ private func shouldMirrorCursorType(_ identifier: String) -> Bool {
 
 private let systemCursorFrameLimit: UInt = 24
 
+func decodeCapeRepresentation(_ object: Any) -> (rep: NSBitmapImageRep, isCGImage: Bool)? {
+    let isCGImage = CFGetTypeID(object as CFTypeRef) == CGImage.typeID
+    let rep: NSBitmapImageRep
+    if isCGImage {
+        rep = NSBitmapImageRep(cgImage: object as! CGImage)
+    } else {
+        guard let data = object as? Data, let decoded = NSBitmapImageRep(data: data) else { return nil }
+        rep = decoded
+    }
+    return (rep.retaggedSRGBSpace(), isCGImage)
+}
+
 private func mcDownsampleImagesForCompatibility(_ images: [CGImage], fromCount: UInt, toCount: UInt) -> [CGImage]? {
     var reduced: [CGImage] = []
     reduced.reserveCapacity(images.count)
@@ -281,14 +293,12 @@ public func applyCapeForIdentifierImpl(_ cursor: NSDictionary, _ identifier: NSS
 
     var images: [CGImage] = []
     for object in reps {
-        var rep: NSBitmapImageRep
-        let isCGImage = object is CGImage
-        if isCGImage {
-            rep = NSBitmapImageRep(cgImage: object as! CGImage)
-        } else {
-            rep = NSBitmapImageRep(data: object as! Data)!
+        guard let decoded = decodeCapeRepresentation(object) else {
+            mcLog("  Skipping invalid representation")
+            continue
         }
-        rep = rep.retaggedSRGBSpace()
+        let rep = decoded.rep
+        let isCGImage = decoded.isCGImage
 
         if !shouldMirror {
             if isCGImage {
