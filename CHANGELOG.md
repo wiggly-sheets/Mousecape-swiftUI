@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.3.1] - 2026-12-31
+
+- Fixed a crash when applying capes with `Data` cursor representations by checking Core Foundation types before treating a representation as a `CGImage`.
+- Release builds now record the real SDK version while keeping macOS 14.0 as the minimum, restoring macOS 27 Liquid Glass window controls.
+- Added a Home warning when macOS custom pointer colour is enabled, since it overrides cape artwork in normal apps and can make cursors appear only over the Dock. The warning links to Accessibility > Display settings.
+
 ## [1.3.0] - 2026-12-21
 
 - Full Swift Package Manager build: the Xcode project is gone. `make test` builds the app, helper, both QuickLook extensions, and the `mousecloak` CLI from `Mousecape/Package.swift`; releases assemble the signed bundles in `scripts/release-build.sh`.
